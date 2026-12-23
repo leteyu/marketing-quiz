@@ -1,5 +1,7 @@
 /* ==========================================================================
-   effects.js — Physics Spring Engine, Multimodal Feedback & Visual Effects
+   effects.js v6 — Physics Spring Engine, CSPRNG Anti-Repeat Shuffle,
+                   Multimodal Feedback, Cancellable Optical Wave,
+                   Offscreen-Paused Metal Badge/Beams & Spatial Toasts
    Zero dependencies · Pure ES2022 · GPU & Reduced-Motion safe
    ========================================================================== */
 (function (global) {
@@ -7,8 +9,89 @@
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const isReducedMotion = () => reducedMotionQuery.matches;
+  const onReducedMotionChange = (cb) => {
+    if (reducedMotionQuery.addEventListener) reducedMotionQuery.addEventListener('change', cb);
+    else if (reducedMotionQuery.addListener) reducedMotionQuery.addListener(cb);
+  };
 
-  /* ---------- 1. Apple Fluid Physics Helpers ---------- */
+  /* ---------- 0. CSPRNG & Anti-Repeat Smart Shuffle ---------- */
+  function randInt(maxExclusive) {
+    if (maxExclusive <= 1) return 0;
+    if (window.crypto && window.crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+      let val;
+      do {
+        window.crypto.getRandomValues(buf);
+        val = buf[0];
+      } while (val >= limit);
+      return val % maxExclusive;
+    }
+    return Math.floor(Math.random() * maxExclusive);
+  }
+
+  function cryptoShuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function countPositionalMatches(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return 0;
+    const len = Math.min(a.length, b.length);
+    let m = 0;
+    for (let i = 0; i < len; i++) {
+      if (a[i] === b[i]) m += 1;
+    }
+    return m;
+  }
+
+  function computeOverlapPct(prevOrder, nextOrder) {
+    if (!Array.isArray(prevOrder) || !Array.isArray(nextOrder) || !nextOrder.length || prevOrder.length !== nextOrder.length) {
+      return null;
+    }
+    const m = countPositionalMatches(prevOrder, nextOrder);
+    return Number(((m / nextOrder.length) * 100).toFixed(1));
+  }
+
+  function smartShuffle(arr, prevOrder) {
+    const n = arr.length;
+    if (n <= 1) return arr.slice();
+    const hasPrev = Array.isArray(prevOrder) && prevOrder.length === n;
+    if (!hasPrev) return cryptoShuffle(arr);
+    if (n === 2) {
+      return (arr[0] === prevOrder[0] && arr[1] === prevOrder[1])
+        ? [arr[1], arr[0]]
+        : [prevOrder[1], prevOrder[0]];
+    }
+    let best = null;
+    let bestMatches = n + 1;
+    const maxTries = 16;
+    const targetMaxMatches = Math.max(0, Math.floor(n * 0.25));
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      const cand = cryptoShuffle(arr);
+      const sameHead = cand[0] === prevOrder[0];
+      const matches = countPositionalMatches(cand, prevOrder);
+      if (!sameHead && matches <= targetMaxMatches) return cand;
+      if (!sameHead && matches < bestMatches) {
+        best = cand;
+        bestMatches = matches;
+      } else if (best === null && matches < bestMatches) {
+        best = cand;
+        bestMatches = matches;
+      }
+    }
+    if (!best) best = cryptoShuffle(arr);
+    if (best[0] === prevOrder[0]) best = best.slice(1).concat(best[0]);
+    return best;
+  }
+
+  /* ---------- 1. Fluid Physics Helpers (Apple WWDC + Sub-stepped Springs) ---------- */
   function projectMomentum(velocityPxPerSec, decelerationRate = 0.998) {
     return (velocityPxPerSec / 1000) * decelerationRate / (1 - decelerationRate);
   }
@@ -16,6 +99,38 @@
   function rubberband(overshoot, dimension, constant = 0.55) {
     if (dimension <= 0) return 0;
     return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+  }
+
+  function follow(current, target, dt, seconds = 0.16, calm = false) {
+    if (calm || isReducedMotion()) return target;
+    const alpha = 1 - Math.exp(-Math.max(0.001, dt) / Math.max(0.02, seconds));
+    const next = current + (target - current) * alpha;
+    return Math.abs(next - target) < 1e-3 ? target : next;
+  }
+
+  /**
+   * Sub-stepped physical spring integrator for Anatomy mechanisms.
+   * state: { at, rate } mutated in place. Returns true when settled.
+   */
+  function springStep(state, target, dt, stiffness = 420, damping = 26, calm = false) {
+    if (calm || isReducedMotion()) {
+      state.at = target;
+      state.rate = 0;
+      return true;
+    }
+    const substeps = 4;
+    const h = Math.min(dt, 1 / 30) / substeps;
+    for (let i = 0; i < substeps; i++) {
+      const accel = stiffness * (target - state.at) - damping * state.rate;
+      state.rate += accel * h;
+      state.at += state.rate * h;
+    }
+    if (Math.abs(target - state.at) < 5e-4 && Math.abs(state.rate) < 5e-4) {
+      state.at = target;
+      state.rate = 0;
+      return true;
+    }
+    return false;
   }
 
   class SpringValue {
@@ -26,7 +141,7 @@
       this.onUpdate = onUpdate;
       this.rafId = null;
       this.lastTime = 0;
-      this.config = { response: 0.35, damping: 1.0 };
+      this.config = { response: 0.32, damping: 1.0 };
       this.onComplete = null;
     }
 
@@ -62,18 +177,15 @@
         return;
       }
 
-      if (this.rafId !== null) return; // already running; retargets smoothly keeping velocity
+      if (this.rafId !== null) return;
       this.lastTime = performance.now();
       const step = (now) => {
         const rawDt = Math.min(0.064, Math.max(0.001, (now - this.lastTime) / 1000));
         this.lastTime = now;
-
         const { response, damping } = this.config;
         const omega = (2 * Math.PI) / Math.max(0.08, response);
         const k = omega * omega;
         const c = 2 * damping * omega;
-
-        // Sub-step semi-implicit Euler for stability on 60/120Hz displays
         let remaining = rawDt;
         const subDt = 0.004;
         while (remaining > 0) {
@@ -83,7 +195,6 @@
           this.value += this.velocity * dt;
           remaining -= dt;
         }
-
         const settled = Math.abs(this.value - this.target) < 0.35 && Math.abs(this.velocity) < 3;
         if (settled) {
           const done = this.onComplete;
@@ -95,7 +206,6 @@
           if (done) done();
           return;
         }
-
         this.onUpdate(this.value);
         this.rafId = requestAnimationFrame(step);
       };
@@ -119,9 +229,7 @@
       if (!ctx) {
         try { ctx = new AC(); } catch (_) { return null; }
       }
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
-      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       return ctx;
     }
 
@@ -134,7 +242,7 @@
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
       gain.connect(c.destination);
@@ -144,9 +252,7 @@
 
     function vibrate(pattern) {
       if (!enabled) return;
-      try {
-        if (navigator.vibrate) navigator.vibrate(pattern);
-      } catch (_) {}
+      try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) {}
     }
 
     return {
@@ -155,51 +261,47 @@
         enabled = !!val;
         try { localStorage.setItem('mkt500_sound', enabled ? '1' : '0'); } catch (_) {}
       },
-      tap() {
-        tone(520, 0.045, 0.035, 'triangle');
-        vibrate(6);
-      },
+      tap() { tone(540, 0.04, 0.028, 'triangle'); vibrate(5); },
       correct(streak = 1) {
-        const pitchBoost = Math.min(streak - 1, 6) * 28;
-        tone(523.25 + pitchBoost, 0.13, 0.075, 'sine', 0);
-        tone(659.25 + pitchBoost, 0.18, 0.065, 'sine', 0.065);
-        vibrate([10, 24, 14]);
+        const pitchBoost = Math.min(streak - 1, 6) * 24;
+        tone(523.25 + pitchBoost, 0.12, 0.06, 'sine', 0);
+        tone(659.25 + pitchBoost, 0.16, 0.055, 'sine', 0.06);
+        vibrate([8, 22, 12]);
       },
       wrong() {
-        tone(220, 0.14, 0.065, 'triangle', 0);
-        tone(175, 0.2, 0.055, 'triangle', 0.08);
-        vibrate([30, 35, 30]);
+        tone(220, 0.13, 0.055, 'triangle', 0);
+        tone(174.61, 0.18, 0.048, 'triangle', 0.075);
+        vibrate([26, 30, 26]);
       },
       milestone() {
-        tone(523.25, 0.14, 0.07, 'sine', 0);
-        tone(659.25, 0.14, 0.07, 'sine', 0.06);
-        tone(783.99, 0.22, 0.075, 'sine', 0.12);
-        tone(1046.5, 0.34, 0.06, 'sine', 0.18);
-        vibrate([12, 20, 12, 20, 28]);
+        tone(523.25, 0.13, 0.06, 'sine', 0);
+        tone(659.25, 0.13, 0.06, 'sine', 0.06);
+        tone(783.99, 0.2, 0.065, 'sine', 0.12);
+        tone(1046.5, 0.3, 0.05, 'sine', 0.18);
+        vibrate([10, 18, 10, 18, 24]);
       },
       celebrate() {
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-          tone(f, 0.32, 0.07, 'sine', i * 0.085);
-        });
-        vibrate([15, 25, 15, 25, 40]);
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.28, 0.06, 'sine', i * 0.08));
+        vibrate([14, 22, 14, 22, 34]);
       }
     };
   })();
 
-  /* ---------- 3. Liquid Metal Badge Canvas (Single Titanium Palette) ---------- */
+  /* ---------- 3. Offscreen-Paused Liquid Metal Badge (~15fps) ---------- */
   function initLiquidMetalBadge(canvas) {
     if (!canvas) return () => {};
     const ctx = canvas.getContext('2d');
     if (!ctx) return () => {};
-
     let rafId = null;
-    let phase = 0;
+    let phase = 0.6;
+    let lastDraw = 0;
+    let inView = true;
 
     function getPalette() {
-      const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
       return dark
-        ? ['#27272a', '#71717a', '#f4f4f5', '#52525b', '#18181b']
-        : ['#d4d4d8', '#ffffff', '#e4e4e7', '#a1a1aa', '#f4f4f5'];
+        ? ['#22252b', '#4d525c', '#e8e7e2', '#525761', '#1a1c21']
+        : ['#d5d2ca', '#f6f5f1', '#ffffff', '#c8c4bb', '#e6e3dc'];
     }
 
     function drawFrame(t) {
@@ -207,127 +309,129 @@
       const h = canvas.height;
       const p = getPalette();
       const grad = ctx.createLinearGradient(
-        Math.cos(t * 0.8) * w * 0.5 + w * 0.5,
-        Math.sin(t * 0.6) * h * 0.3,
-        w - (Math.cos(t * 0.8) * w * 0.5 + w * 0.5),
+        Math.cos(t * 0.65) * w * 0.45 + w * 0.5,
+        0,
+        w - (Math.cos(t * 0.65) * w * 0.45 + w * 0.5),
         h
       );
-      const shift = (Math.sin(t * 1.1) + 1) * 0.15;
+      const shift = Math.sin(t * 0.9) * 0.12;
       grad.addColorStop(0, p[0]);
-      grad.addColorStop(Math.max(0.15, 0.25 + shift), p[1]);
-      grad.addColorStop(0.5 + Math.sin(t * 0.9) * 0.12, p[2]);
-      grad.addColorStop(Math.min(0.88, 0.75 - shift * 0.5), p[3]);
+      grad.addColorStop(0.28 + shift, p[1]);
+      grad.addColorStop(0.5 + shift * 0.5, p[2]);
+      grad.addColorStop(0.76 - shift * 0.4, p[3]);
       grad.addColorStop(1, p[4]);
-
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
-
-      // Subtle liquid specular band
-      const bandX = ((t * 28) % (w + 48)) - 24;
-      const spec = ctx.createLinearGradient(bandX - 18, 0, bandX + 18, h);
-      spec.addColorStop(0, 'rgba(255,255,255,0)');
-      spec.addColorStop(0.5, 'rgba(255,255,255,0.28)');
-      spec.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = spec;
-      ctx.fillRect(0, 0, w, h);
     }
 
-    function loop() {
-      if (document.hidden || isReducedMotion()) {
+    function loop(now) {
+      if (document.hidden || !inView || isReducedMotion()) {
         drawFrame(phase);
         rafId = null;
         return;
       }
-      phase += 0.022;
-      drawFrame(phase);
+      if (now - lastDraw >= 66) {
+        lastDraw = now;
+        phase += 0.045;
+        drawFrame(phase);
+      }
       rafId = requestAnimationFrame(loop);
     }
 
-    function start() {
-      if (isReducedMotion()) { drawFrame(0.8); return; }
-      if (rafId === null && !document.hidden) rafId = requestAnimationFrame(loop);
+    function sync() {
+      drawFrame(phase);
+      if (isReducedMotion() || document.hidden || !inView) {
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+        return;
+      }
+      if (rafId === null) rafId = requestAnimationFrame(loop);
     }
 
-    document.addEventListener('visibilitychange', start);
-    start();
+    let io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver((entries) => {
+        const last = entries[entries.length - 1];
+        inView = !last || last.isIntersecting;
+        sync();
+      }, { rootMargin: '64px' });
+      io.observe(canvas);
+    }
+
+    document.addEventListener('visibilitychange', sync);
+    onReducedMotionChange(sync);
+    sync();
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
-      document.removeEventListener('visibilitychange', start);
+      if (io) io.disconnect();
+      document.removeEventListener('visibilitychange', sync);
     };
   }
 
-  /* ---------- 4. Thinking Orb (Dot-Orb Grading Indicator) ---------- */
-  const ThinkingOrb = (() => {
-    let rafId = null;
-    let angle = 0;
+  /* ---------- 4. Offscreen-Paused Border Beams ---------- */
+  function initBorderBeams() {
+    const beams = Array.from(document.querySelectorAll('.beam-cta, .beam-card'));
+    if (!beams.length) return () => {};
+    const visMap = new Map(beams.map((b) => [b, true]));
 
-    function start(canvas) {
-      if (!canvas) return;
-      stop();
+    function applyState(el) {
+      const paused = document.hidden || isReducedMotion() || !visMap.get(el);
+      el.setAttribute('data-paused', paused ? 'true' : 'false');
+    }
+
+    let io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          visMap.set(entry.target, entry.isIntersecting);
+          applyState(entry.target);
+        });
+      }, { rootMargin: '256px' });
+      beams.forEach((el) => io.observe(el));
+    }
+
+    const syncAll = () => beams.forEach(applyState);
+    document.addEventListener('visibilitychange', syncAll);
+    onReducedMotionChange(syncAll);
+    syncAll();
+
+    return () => {
+      if (io) io.disconnect();
+      document.removeEventListener('visibilitychange', syncAll);
+    };
+  }
+
+  /* ---------- 5. Cancellable Single-Hue Optical Wave Transition ---------- */
+  let activeWaveRaf = null;
+  let activeWaveToken = 0;
+
+  function cancelDistortionWave() {
+    activeWaveToken += 1;
+    if (activeWaveRaf !== null) {
+      cancelAnimationFrame(activeWaveRaf);
+      activeWaveRaf = null;
+    }
+    const canvas = document.getElementById('distortion-canvas');
+    if (canvas) {
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const size = 48;
-      canvas.width = size * dpr;
-      canvas.height = size * dpr;
-      canvas.style.width = `${size}px`;
-      canvas.style.height = `${size}px`;
-      ctx.scale(dpr, dpr);
-
-      const dots = 12;
-      const cx = size / 2;
-      const cy = size / 2;
-
-      function render() {
-        ctx.clearRect(0, 0, size, size);
-        const dark = document.documentElement.getAttribute('data-theme') !== 'light';
-        for (let i = 0; i < dots; i++) {
-          const theta = (i / dots) * Math.PI * 2 + angle;
-          const wave = Math.sin(theta * 2 - angle * 3) * 0.5 + 0.5;
-          const r = 13 + wave * 3.5;
-          const x = cx + Math.cos(theta) * r;
-          const y = cy + Math.sin(theta) * r;
-          const dotR = 1.6 + wave * 1.9;
-          ctx.beginPath();
-          ctx.arc(x, y, dotR, 0, Math.PI * 2);
-          ctx.fillStyle = dark
-            ? `rgba(96, 165, 250, ${0.35 + wave * 0.65})`
-            : `rgba(37, 99, 235, ${0.35 + wave * 0.65})`;
-          ctx.fill();
-        }
-        angle += isReducedMotion() ? 0 : 0.065;
-        if (!document.hidden && !isReducedMotion()) {
-          rafId = requestAnimationFrame(render);
-        } else {
-          rafId = null;
-        }
-      }
-      render();
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.classList.remove('active');
     }
+  }
 
-    function stop() {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    }
-
-    return { start, stop };
-  })();
-
-  /* ---------- 5. Distortion Wave Ripple Transition ---------- */
   function playDistortionWave(originX, originY, onPeak) {
+    cancelDistortionWave();
+    const myToken = activeWaveToken;
     const canvas = document.getElementById('distortion-canvas');
     if (!canvas || isReducedMotion()) {
       if (onPeak) onPeak();
-      return;
+      return cancelDistortionWave;
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       if (onPeak) onPeak();
-      return;
+      return cancelDistortionWave;
     }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -340,55 +444,49 @@
     const ox = Number.isFinite(originX) ? originX : w / 2;
     const oy = Number.isFinite(originY) ? originY : h / 2;
     const maxR = Math.hypot(Math.max(ox, w - ox), Math.max(oy, h - oy)) + 40;
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
 
     canvas.classList.add('active');
     const start = performance.now();
-    const duration = 560;
+    const duration = 460;
     let peakFired = false;
 
     function tick(now) {
+      if (myToken !== activeWaveToken) return;
       const p = Math.min(1, (now - start) / duration);
-      // ease-out cubic
       const eased = 1 - Math.pow(1 - p, 3);
       const radius = eased * maxR;
       const alpha = Math.sin(p * Math.PI);
 
       ctx.clearRect(0, 0, w, h);
+      const ringW = 64;
+      const g = ctx.createRadialGradient(ox, oy, Math.max(0, radius - ringW), ox, oy, radius + ringW * 0.5);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.55, dark ? `rgba(94, 139, 255, ${0.2 * alpha})` : `rgba(31, 77, 224, ${0.14 * alpha})`);
+      g.addColorStop(0.88, dark ? `rgba(242, 241, 237, ${0.12 * alpha})` : `rgba(22, 22, 20, ${0.07 * alpha})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(ox, oy, radius + ringW * 0.5, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Multi-ring chromatic ripple wave
-      const bands = [
-        { offset: 0, width: 70, color: `rgba(59, 130, 246, ${0.26 * alpha})` },
-        { offset: -22, width: 42, color: `rgba(124, 58, 237, ${0.2 * alpha})` },
-        { offset: 20, width: 28, color: `rgba(16, 185, 129, ${0.14 * alpha})` }
-      ];
-      bands.forEach((b) => {
-        const rr = Math.max(4, radius + b.offset);
-        const g = ctx.createRadialGradient(ox, oy, Math.max(0, rr - b.width), ox, oy, rr + b.width * 0.6);
-        g.addColorStop(0, 'rgba(0,0,0,0)');
-        g.addColorStop(0.55, b.color);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(ox, oy, rr + b.width * 0.6, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      if (!peakFired && p >= 0.36) {
+      if (!peakFired && p >= 0.34) {
         peakFired = true;
         if (onPeak) onPeak();
       }
-
       if (p < 1) {
-        requestAnimationFrame(tick);
+        activeWaveRaf = requestAnimationFrame(tick);
       } else {
+        activeWaveRaf = null;
         ctx.clearRect(0, 0, w, h);
         canvas.classList.remove('active');
       }
     }
-    requestAnimationFrame(tick);
+    activeWaveRaf = requestAnimationFrame(tick);
+    return cancelDistortionWave;
   }
 
-  /* ---------- 6. Sonner-Style Stacked Interruptible Toast ---------- */
+  /* ---------- 6. Sonner-Style Stacked Interruptible Toast (Same-Axis Swipe-Down + Side-Swipe) ---------- */
   const Toast = (() => {
     const region = () => document.getElementById('toast-region');
     const active = [];
@@ -401,25 +499,45 @@
       entry.el.classList.add('leaving');
       const idx = active.indexOf(entry);
       if (idx > -1) active.splice(idx, 1);
-      setTimeout(() => entry.el.remove(), 320);
+      setTimeout(() => entry.el.remove(), 340);
     }
 
-    function show(message, type = 'info', duration = 2600) {
+    function show(message, type = 'info', duration = 2600, opts = {}) {
       const container = region();
       if (!container) return;
-
-      while (active.length >= 3) {
-        dismiss(active[0]);
-      }
+      while (active.length >= 3) dismiss(active[0]);
 
       const el = document.createElement('div');
       el.className = `toast-item toast-${type}`;
       el.setAttribute('role', 'status');
-      el.innerHTML = `<span class="toast-dot" aria-hidden="true"></span><span></span>`;
-      el.querySelector('span:last-child').textContent = message;
-      container.appendChild(el);
+
+      const dot = document.createElement('span');
+      dot.className = 'toast-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      el.appendChild(dot);
+
+      const textEl = document.createElement('span');
+      textEl.className = 'toast-text';
+      textEl.textContent = message;
+      el.appendChild(textEl);
 
       const entry = { el, timer: null, remaining: duration, startedAt: Date.now(), paused: false, removed: false };
+
+      if (opts && opts.action && typeof opts.action.onClick === 'function') {
+        const actBtn = document.createElement('button');
+        actBtn.type = 'button';
+        actBtn.className = 'toast-undo-btn';
+        actBtn.textContent = opts.action.label || '撤销';
+        actBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (entry.removed) return;
+          opts.action.onClick();
+          dismiss(entry);
+        });
+        el.appendChild(actBtn);
+      }
+
+      container.appendChild(el);
       active.push(entry);
 
       const schedule = () => {
@@ -428,12 +546,11 @@
         entry.startedAt = Date.now();
         entry.timer = setTimeout(() => dismiss(entry), entry.remaining);
       };
-
       const pause = () => {
         if (entry.paused || entry.removed) return;
         entry.paused = true;
         clearTimeout(entry.timer);
-        entry.remaining = Math.max(400, entry.remaining - (Date.now() - entry.startedAt));
+        entry.remaining = Math.max(450, entry.remaining - (Date.now() - entry.startedAt));
       };
       const resume = () => {
         if (!entry.paused || entry.removed) return;
@@ -444,45 +561,72 @@
       el.addEventListener('pointerenter', pause);
       el.addEventListener('pointerleave', resume);
 
-      // Swipe to dismiss (1:1 tracking + velocity check)
-      let startX = 0;
+      let activeId = null;
+      let startX = 0, startY = 0;
+      let dragAxis = null;
       let dragT = 0;
-      let dragging = false;
+
       el.addEventListener('pointerdown', (e) => {
-        dragging = true;
+        if (entry.removed || e.target.closest('button') || activeId !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activeId = e.pointerId;
         startX = e.clientX;
+        startY = e.clientY;
+        dragAxis = null;
         dragT = performance.now();
-        el.setPointerCapture(e.pointerId);
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
         el.style.transition = 'none';
         pause();
       });
+
       el.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
+        if (e.pointerId !== activeId || entry.removed) return;
         const dx = e.clientX - startX;
-        el.style.transform = `translate3d(${dx}px, 0, 0)`;
+        const dy = e.clientY - startY;
+        if (!dragAxis && Math.hypot(dx, dy) >= 6) {
+          dragAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+        }
+        if (dragAxis === 'y') {
+          const mappedY = dy < 0 ? rubberband(dy, el.offsetHeight || 56, 0.35) : dy;
+          el.style.transform = `translate3d(0, ${mappedY.toFixed(1)}px, 0)`;
+        } else if (dragAxis === 'x') {
+          el.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
+        }
       });
-      el.addEventListener('pointerup', (e) => {
-        if (!dragging) return;
-        dragging = false;
+
+      function endToastDrag(e) {
+        if (e.pointerId !== activeId) return;
+        activeId = null;
+        if (entry.removed) return;
         const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
         const dt = Math.max(16, performance.now() - dragT);
-        const vel = Math.abs(dx) / dt; // px/ms
         el.style.transition = '';
-        if (Math.abs(dx) > 90 || vel > 0.11) {
-          el.style.transform = `translate3d(${dx > 0 ? 140 : -140}%, 0, 0)`;
-          el.style.opacity = '0';
+
+        const dismissY = dragAxis === 'y' && (dy > 38 || (dy > 14 && dy / dt > 0.11));
+        const dismissX = dragAxis === 'x' && (Math.abs(dx) > 84 || (Math.abs(dx) > 20 && Math.abs(dx) / dt > 0.11));
+
+        if (dismissY || dismissX) {
           entry.removed = true;
           clearTimeout(entry.timer);
           const idx = active.indexOf(entry);
           if (idx > -1) active.splice(idx, 1);
-          setTimeout(() => el.remove(), 260);
+          el.style.transform = dismissY
+            ? `translate3d(0, 140%, 0)`
+            : `translate3d(${dx > 0 ? 140 : -140}%, 0, 0)`;
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          setTimeout(() => el.remove(), 280);
         } else {
           el.style.transform = '';
           resume();
         }
-      });
+      }
+      el.addEventListener('pointerup', endToastDrag);
+      el.addEventListener('pointercancel', endToastDrag);
 
       requestAnimationFrame(() => {
+        if (entry.removed) return;
         el.classList.add('mounted');
         schedule();
       });
@@ -512,26 +656,23 @@
     let warmUntil = 0;
     let currentEl = null;
 
-    function hide() {
-      clearTimeout(showTimer);
-      currentEl = null;
-      tip.classList.remove('visible');
-    }
+    function hide() { clearTimeout(showTimer); currentEl = null; tip.classList.remove('visible'); }
 
     function place(el) {
       const text = el.getAttribute('data-tooltip');
       if (!text) return;
       tip.textContent = text;
       const r = el.getBoundingClientRect();
-      const top = r.bottom + 8;
       tip.style.left = '0px';
       tip.style.top = '0px';
       const tw = tip.offsetWidth || 64;
+      const th = tip.offsetHeight || 28;
+      const top = r.bottom + 8;
       const left = Math.min(window.innerWidth - tw - 10, Math.max(10, r.left + r.width / 2 - tw / 2));
-      const anchorTop = top > window.innerHeight - 40;
+      const anchorTop = top + th > window.innerHeight - 16;
       tip.style.transformOrigin = anchorTop ? 'bottom center' : 'top center';
       tip.style.left = `${left}px`;
-      tip.style.top = `${anchorTop ? r.top - tip.offsetHeight - 8 : top}px`;
+      tip.style.top = `${anchorTop ? r.top - th - 8 : top}px`;
     }
 
     document.addEventListener('pointerover', (e) => {
@@ -553,21 +694,19 @@
             tip.classList.add('visible');
             warmUntil = Date.now() + 900;
           }
-        }, 320);
+        }, 300);
       }
     });
 
     document.addEventListener('pointerout', (e) => {
       if (!currentEl) return;
-      if (!e.relatedTarget || !currentEl.contains(e.relatedTarget)) {
-        hide();
-      }
+      if (!e.relatedTarget || !currentEl.contains(e.relatedTarget)) hide();
     });
     window.addEventListener('scroll', hide, { passive: true });
     document.addEventListener('pointerdown', hide, { passive: true });
   }
 
-  /* ---------- 8. Crisp 7-Axis Canvas Radar Chart ---------- */
+  /* ---------- 8. Crisp 7-Axis Radar Chart (static immediate draw, NaN-safe) ---------- */
   function drawRadarChart(canvas, items) {
     if (!canvas || !items || !items.length) return;
     const ctx = canvas.getContext('2d');
@@ -575,129 +714,109 @@
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = 440;
-    const cssH = 360;
+    const cssH = 340;
     canvas.width = cssW * dpr;
     canvas.height = cssH * dpr;
-    canvas.style.width = '100%';
-    canvas.style.maxWidth = `${cssW}px`;
-    canvas.style.height = 'auto';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const cx = cssW / 2;
-    const cy = cssH / 2 + 6;
-    const maxR = 118;
+    const cy = cssH / 2 + 4;
+    const maxR = 112;
     const n = items.length;
-    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridColor = dark ? 'rgba(242,241,237,0.1)' : 'rgba(22,22,20,0.095)';
+    const labelColor = dark ? '#e5e4df' : '#262522';
+    const subColor = dark ? '#8a8981' : '#7c7870';
+    const fillCol = dark ? 'rgba(94,139,255,0.22)' : 'rgba(31,77,224,0.13)';
+    const strokeCol = dark ? '#86a7ff' : '#1f4de0';
+    const vertexEdge = dark ? '#17191e' : '#ffffff';
 
-    const gridColor = dark ? 'rgba(255,255,255,0.1)' : 'rgba(9,9,11,0.1)';
-    const labelColor = dark ? '#d4d4d8' : '#27272a';
-    const subColor = dark ? '#71717a' : '#71717a';
-    const fillCol = dark ? 'rgba(59,130,246,0.26)' : 'rgba(37,99,235,0.18)';
-    const strokeCol = dark ? '#60a5fa' : '#2563eb';
+    ctx.clearRect(0, 0, cssW, cssH);
 
-    function render(progress) {
-      ctx.clearRect(0, 0, cssW, cssH);
-
-      // Concentric rings
-      for (let level = 1; level <= 4; level++) {
-        const rr = (maxR * level) / 4;
-        ctx.beginPath();
-        for (let i = 0; i < n; i++) {
-          const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
-          const x = cx + Math.cos(ang) * rr;
-          const y = cy + Math.sin(ang) * rr;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.closePath();
-        ctx.strokeStyle = gridColor;
-        ctx.lineWidth = level === 4 ? 1.2 : 1;
-        ctx.stroke();
-      }
-
-      // Axis spokes + labels
-      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-      for (let i = 0; i < n; i++) {
-        const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
-        const x = cx + Math.cos(ang) * maxR;
-        const y = cy + Math.sin(ang) * maxR;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(x, y);
-        ctx.strokeStyle = gridColor;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        const lx = cx + Math.cos(ang) * (maxR + 28);
-        const ly = cy + Math.sin(ang) * (maxR + 24);
-        ctx.textAlign = Math.cos(ang) > 0.25 ? 'left' : (Math.cos(ang) < -0.25 ? 'right' : 'center');
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = labelColor;
-        ctx.fillText(items[i].label, lx, ly - 7);
-        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = subColor;
-        ctx.fillText(`${items[i].pct}%`, lx, ly + 9);
-        ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-      }
-
-      // Data polygon
+    for (let level = 1; level <= 4; level++) {
+      const rr = (maxR * level) / 4;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
-        const ratio = Math.max(0.05, (items[i].pct / 100) * progress);
-        const x = cx + Math.cos(ang) * maxR * ratio;
-        const y = cy + Math.sin(ang) * maxR * ratio;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const x = cx + Math.cos(ang) * rr;
+        const y = cy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = fillCol;
-      ctx.fill();
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = level === 4 ? 1.25 : 1;
+      ctx.stroke();
+    }
+
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const pct = Number.isFinite(items[i].pct) ? Math.max(0, Math.min(100, items[i].pct)) : 0;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Data vertices
-      for (let i = 0; i < n; i++) {
-        const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
-        const ratio = Math.max(0.05, (items[i].pct / 100) * progress);
-        const x = cx + Math.cos(ang) * maxR * ratio;
-        const y = cy + Math.sin(ang) * maxR * ratio;
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = strokeCol;
-        ctx.fill();
-        ctx.strokeStyle = dark ? '#121216' : '#ffffff';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
+      const lx = cx + Math.cos(ang) * (maxR + 26);
+      const ly = cy + Math.sin(ang) * (maxR + 22);
+      ctx.textAlign = Math.cos(ang) > 0.25 ? 'left' : (Math.cos(ang) < -0.25 ? 'right' : 'center');
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = labelColor;
+      ctx.fillText(String(items[i].label || ''), lx, ly - 7);
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = subColor;
+      ctx.fillText(`${pct}%`, lx, ly + 9);
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
     }
 
-    if (isReducedMotion()) {
-      render(1);
-      return;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const pct = Number.isFinite(items[i].pct) ? Math.max(0, Math.min(100, items[i].pct)) : 0;
+      const ratio = Math.max(0.04, pct / 100);
+      const x = cx + Math.cos(ang) * maxR * ratio;
+      const y = cy + Math.sin(ang) * maxR * ratio;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-    const t0 = performance.now();
-    const dur = 480;
-    function step(now) {
-      const p = Math.min(1, (now - t0) / dur);
-      const eased = 1 - Math.pow(1 - p, 3);
-      render(eased);
-      if (p < 1) requestAnimationFrame(step);
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const pct = Number.isFinite(items[i].pct) ? Math.max(0, Math.min(100, items[i].pct)) : 0;
+      const ratio = Math.max(0.04, pct / 100);
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * maxR * ratio, cy + Math.sin(ang) * maxR * ratio, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = strokeCol;
+      ctx.fill();
+      ctx.strokeStyle = vertexEdge;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
-    requestAnimationFrame(step);
   }
 
   global.QuizFX = {
     isReducedMotion,
+    onReducedMotionChange,
+    cryptoShuffle,
+    smartShuffle,
+    computeOverlapPct,
     projectMomentum,
     rubberband,
+    follow,
+    springStep,
     SpringValue,
     Feedback,
     initLiquidMetalBadge,
-    ThinkingOrb,
+    initBorderBeams,
     playDistortionWave,
+    cancelDistortionWave,
     Toast,
     initTooltips,
     drawRadarChart
