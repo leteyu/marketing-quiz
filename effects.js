@@ -1,5 +1,5 @@
 /* ==========================================================================
-   effects.js v6 — Physics Spring Engine, CSPRNG Anti-Repeat Shuffle,
+   effects.js v7 — Physics Spring Engine, CSPRNG Anti-Repeat Shuffle,
                    Multimodal Feedback, Cancellable Optical Wave,
                    Offscreen-Paused Metal Badge/Beams & Spatial Toasts
    Zero dependencies · Pure ES2022 · GPU & Reduced-Motion safe
@@ -586,8 +586,11 @@
         if (!dragAxis && Math.hypot(dx, dy) >= 6) {
           dragAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
         }
+        const isTopMobile = window.innerWidth < 1024;
         if (dragAxis === 'y') {
-          const mappedY = dy < 0 ? rubberband(dy, el.offsetHeight || 56, 0.35) : dy;
+          // Spatial consistency: mobile top toast dismisses UP (dy<0), desktop bottom toast dismisses DOWN (dy>0)
+          const against = isTopMobile ? (dy > 0) : (dy < 0);
+          const mappedY = against ? rubberband(dy, el.offsetHeight || 56, 0.32) : dy;
           el.style.transform = `translate3d(0, ${mappedY.toFixed(1)}px, 0)`;
         } else if (dragAxis === 'x') {
           el.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
@@ -603,7 +606,9 @@
         const dt = Math.max(16, performance.now() - dragT);
         el.style.transition = '';
 
-        const dismissY = dragAxis === 'y' && (dy > 38 || (dy > 14 && dy / dt > 0.11));
+        const isTopMobile = window.innerWidth < 1024;
+        const dismissAmt = isTopMobile ? -dy : dy;
+        const dismissY = dragAxis === 'y' && (dismissAmt > 34 || (dismissAmt > 12 && dismissAmt / dt > 0.11));
         const dismissX = dragAxis === 'x' && (Math.abs(dx) > 84 || (Math.abs(dx) > 20 && Math.abs(dx) / dt > 0.11));
 
         if (dismissY || dismissX) {
@@ -612,7 +617,7 @@
           const idx = active.indexOf(entry);
           if (idx > -1) active.splice(idx, 1);
           el.style.transform = dismissY
-            ? `translate3d(0, 140%, 0)`
+            ? `translate3d(0, ${isTopMobile ? -140 : 140}%, 0)`
             : `translate3d(${dx > 0 ? 140 : -140}%, 0, 0)`;
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
@@ -801,6 +806,168 @@
     }
   }
 
+
+  /* ---------- 9. Interruptible Physics Spring Bottom Sheet ---------- */
+  class SpringSheet {
+    constructor({ sheet, backdrop, handleZone, scrollEl, onOpenChange = () => {} }) {
+      this.sheet = sheet;
+      this.backdrop = backdrop;
+      this.handleZone = handleZone;
+      this.scrollEl = scrollEl;
+      this.onOpenChange = onOpenChange;
+      this.openState = false;
+      this.closedY = 600;
+      this.spring = new SpringValue(600, (y) => this._apply(y));
+      this._bindDrag();
+    }
+
+    isOpen() { return this.openState; }
+
+    _measure() {
+      const h = this.sheet ? this.sheet.offsetHeight : 0;
+      this.closedY = Math.max(240, h || Math.round(window.innerHeight * 0.72));
+      return this.closedY;
+    }
+
+    _apply(y) {
+      if (!this.sheet || !this.backdrop) return;
+      const h = this.closedY || 420;
+      const clamped = Math.min(h + 24, y);
+      this.sheet.style.transform = `translate3d(0, ${clamped.toFixed(1)}px, 0)`;
+      const prog = Math.max(0, Math.min(1, 1 - clamped / h));
+      this.backdrop.style.opacity = prog.toFixed(3);
+    }
+
+    open() {
+      if (!this.sheet || !this.backdrop) return;
+      const wasOpen = this.openState;
+      this.openState = true;
+      this.sheet.classList.add('open');
+      this.backdrop.classList.add('open');
+      const h = this._measure();
+      if (!wasOpen && this.spring.rafId === null) {
+        this.spring.set(h);
+      }
+      this.spring.to(0, { response: 0.34, damping: 0.96, instant: isReducedMotion() });
+      if (!wasOpen) this.onOpenChange(true);
+    }
+
+    close(velocityPxPerSec = 0) {
+      if (!this.sheet || !this.backdrop) return;
+      if (!this.openState && this.spring.rafId === null) return;
+      const wasOpen = this.openState;
+      this.openState = false;
+      // Immediately release clicks behind backdrop while animating out (interrupt-ui Hard Rule!)
+      this.backdrop.classList.remove('open');
+      const h = this._measure();
+      this.spring.to(h, {
+        velocity: Math.max(0, velocityPxPerSec),
+        response: 0.3,
+        damping: 1.0,
+        instant: isReducedMotion(),
+        onComplete: () => {
+          if (!this.openState) {
+            this.sheet.classList.remove('open');
+          }
+        }
+      });
+      if (wasOpen) this.onOpenChange(false);
+    }
+
+    _bindDrag() {
+      if (!this.sheet || !this.handleZone) return;
+      let activeId = null, dragging = false, fromScroll = false;
+      let startY = 0, startX = 0, startOffset = 0, history = [];
+
+      const begin = (e, viaScroll) => {
+        // Allow grabbing mid-open OR mid-close (interruptibility!)
+        if ((!this.openState && this.spring.rafId === null) || activeId !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activeId = e.pointerId;
+        fromScroll = viaScroll;
+        dragging = !viaScroll;
+        startY = e.clientY;
+        startX = e.clientX;
+        history = [{ y: e.clientY, t: performance.now() }];
+        if (dragging) {
+          this.spring.stop();
+          this._measure();
+          startOffset = this.spring.value;
+          if (!this.openState) {
+            this.openState = true;
+            this.sheet.classList.add('open');
+            this.backdrop.classList.add('open');
+            this.onOpenChange(true);
+          }
+          try { this.handleZone.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      };
+
+      const move = (e) => {
+        if (e.pointerId !== activeId) return;
+        const dy = e.clientY - startY;
+        const dx = e.clientX - startX;
+        if (!dragging) {
+          if (Math.abs(dy) < 8) return;
+          if (fromScroll && this.scrollEl && this.scrollEl.scrollTop <= 0 && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+            dragging = true;
+            startY = e.clientY;
+            this.spring.stop();
+            this._measure();
+            startOffset = this.spring.value;
+            try { this.scrollEl.setPointerCapture(e.pointerId); } catch (_) {}
+          } else {
+            activeId = null;
+            return;
+          }
+        }
+        const h = this.closedY || 420;
+        const rawY = startOffset + (e.clientY - startY);
+        const mapped = rawY < 0 ? rubberband(rawY, h, 0.34) : rawY;
+        this.spring.value = mapped;
+        this._apply(mapped);
+        history.push({ y: e.clientY, t: performance.now() });
+        if (history.length > 6) history.shift();
+      };
+
+      const end = (e) => {
+        if (e.pointerId !== activeId) return;
+        const wasDragging = dragging;
+        activeId = null;
+        dragging = false;
+        if (!wasDragging) return;
+        const h = this.closedY || 420;
+        let vy = 0;
+        if (history.length >= 2) {
+          const a = history[0], b = history[history.length - 1];
+          vy = (b.y - a.y) / (Math.max(1, b.t - a.t) / 1000);
+        }
+        const projected = this.spring.value + projectMomentum(vy, 0.994);
+        if (this.spring.value > h * 0.3 || projected > h * 0.48 || vy > 460) {
+          this.close(vy);
+        } else {
+          this.spring.to(0, { velocity: vy, response: 0.32, damping: 0.9 });
+        }
+      };
+
+      this.handleZone.addEventListener('pointerdown', (e) => {
+        if (!e.target.closest('button')) begin(e, false);
+      });
+      this.handleZone.addEventListener('pointermove', move);
+      this.handleZone.addEventListener('pointerup', end);
+      this.handleZone.addEventListener('pointercancel', end);
+
+      if (this.scrollEl) {
+        this.scrollEl.addEventListener('pointerdown', (e) => {
+          if (this.scrollEl.scrollTop <= 0) begin(e, true);
+        }, { passive: true });
+        this.scrollEl.addEventListener('pointermove', move);
+        this.scrollEl.addEventListener('pointerup', end);
+        this.scrollEl.addEventListener('pointercancel', end);
+      }
+    }
+  }
+
   global.QuizFX = {
     isReducedMotion,
     onReducedMotionChange,
@@ -812,6 +979,7 @@
     follow,
     springStep,
     SpringValue,
+    SpringSheet,
     Feedback,
     initLiquidMetalBadge,
     initBorderBeams,

@@ -1,32 +1,34 @@
-# 市场营销 500 题 · 刷题、错题本与原理图解（v6 全链路完善版）
+# 市场营销 500 题 · 刷题、错题本与原理图解（v7 底层移动优先原生版）
 
-全量内置 **500 道市场营销学试题**（260 道单选题 + 240 道判断题，划分为 7 大核心模块），**纯静态零构建依赖**，同时面向桌面端与移动端（iOS Safari / Android Chrome）提供完整的刷题、错题复盘、模拟考试与交互式原理图解体验。
+全量内置 **500 道市场营销学试题**（260 道单选题 + 240 道判断题，划分为 7 大核心模块），**纯静态零构建依赖**，从底层三段式锁视口 App-Shell 与 Mobile-First CSS 完全重构，提供接近原生 iOS / Android 应用的离线刷题体验，并渐进增强至平板与桌面端。
 
 ## 项目结构
 
 ```text
-marketing-quiz-v6/
+marketing-quiz-v7/
 ├── .github/workflows/deploy.yml   # GitHub Actions 自动部署至 Pages
 ├── .nojekyll                      # 禁用 Jekyll 解析
-├── icons/                         # 4× 超采样抗锯齿 PNG PWA 图标
+├── sw.js                          # 离线优先 Service Worker（弱网/飞行模式照常刷题）
+├── manifest.json                  # PWA 清单（配合 4 张超采样 PNG 图标）
+├── icons/                         # apple-touch-icon + 192/512/maskable PNG 图标
 ├── data/questions.js              # 500 道全量结构化题库（window.QUESTION_BANK）
-├── index.html                     # 6 视图语义结构、模考返回条、确认框与抽屉
-├── styles.css                     # 暖纸浅色 / 曜石暗色、零 CLS、触控热区与 Anatomy 令牌
-├── effects.js                     # CSPRNG 防重复乱序、可取消波纹、离屏暂停徽章/流光与可撤销通知
-├── anatomy.js                     # 3 台等距 SVG 机械原理仪（静置演示、真实弹簧、键鼠可操作）
-├── app.js                         # 完整状态机、模考持久化恢复、错题本、数据校验与焦点陷阱
-├── manifest.json                  # PWA 清单
+├── index.html                     # 三段式 App-Shell、沉浸式刷题顶栏/底栏与原生 Action Sheet
+├── styles.css                     # 100% Mobile-First（320px 向上渐进增强）、零 CLS、能力门控 Hover
+├── effects.js                     # SpringSheet 可打断物理弹簧抽屉、同轴 Toast、CSPRNG 防重复乱序
+├── anatomy.js                     # 3 台支持手指直接横滑操控的等距 SVG 机械原理仪
+├── app.js                         # 完整端到端状态机、持久化模考、错题本、数据校验与焦点陷阱
 └── README.md                      # 部署与使用指南
 ```
 
-## v6 核心完善项
+## v7 底层移动端重构亮点
 
-- **逻辑漏洞修复**：答完揭晓的题目严格锁定禁止重复作答刷连对；切页时取消 `autoNextTimer`、`swapTimer` 与波纹过渡回调，防止后台跳题或抢切视图；模考交卷同步写回 `state.answers` 与错题 `correctStreak`；未作答交卷前弹出页内确认框并支持一键跳回首道未做题；模考状态持久化至 `localStorage`，切后台/刷新页面仍可继续或到时自动交卷；状态校验 `sanitizeState` 严格清洗导入 JSON 中的 `NaN`/负值/非法 ID；重置进度后递增代数锁防止旧 Toast“撤销”复活已清空数据。
-- **错题本闭环**：支持高频筛选、高亮搜索、原地盲测（同步支持选项乱序）、“对 1 次 / 连对 2 次移出”双规则（`1/2` 掌握后可点击“再盲测一次”）、一键撤销、错题小测、40 条分页与 Markdown 导出。
-- **Anatomy 等距原理图解升级**：3 台机械仪均接入 `IntersectionObserver` 离屏暂停、静置自动演示（交互即停，3.6s 恢复）、直接键盘 `role="slider"` / 方向键微调、`aria-live` 阶段播报；`Fig 1` 中间商交换塔平滑滑入并带方向虚线流；`Fig 2` 底座/保本标旗/产量滑车全联动（超量程诚实标注）；`Fig 3` 垂直探针接入真实 4 子步阻尼弹簧，阶段名与斜率严格取自同一动画瞬时。
-- **动效、打断性、零 CLS 与移动端细节**：移除高频切页 `.view.active` 位移动画；`BorderBeam` 与 `MetalBadge` 离屏自动暂停；Toast 支持向下滑（与入场同轴）与横向滑关闭；矩阵定位仅滚动容器自身（不再触发整页 `scrollIntoView` 跳转）；全弹窗/抽屉实现 `Tab` 焦点陷阱；长按按钮支持键盘 `Enter`/`Space`；动态更新模考范围下的实际题量与限时（如 `营销基础` 24 题）；OS 深浅色实时联动；保留 v5 全部移动端原生适配。
+1. **三段式原生 Locked App-Shell（`height: var(--app-h, 100dvh)`）**：根视口锁死防穿透，顶栏与底栏处于稳定 Grid 轨道中，每个页面拥有独立原生动量滚动容器（切换页面不丢滚动位置；重复点击当前底部 Tab 平滑回顶）；弹出软键盘时自动按 `visualViewport.height` 收缩并隐藏底栏。
+2. **沉浸式单手刷题工作台（消除双底栏堆叠）**：手机端进入刷题/模考时，顶栏自动切为「`← 返回` + 模式/计时 + 背题/换序/设置 + 贴底细进度条」，底部由单一 `58px` 拇指操作 Dock（`上一题 / 答题卡 / 下一题·交卷`）独占，整屏立省 **+108px** 垂直阅读空间。
+3. **真正可中途抓回的物理弹簧抽屉（`SpringSheet`）**：答题卡抽屉与偏好设置抽屉由 `SpringValue` 实时驱动 `translate3d` 与遮罩透明度；支持手柄区与列表滚到顶（`scrollTop <= 0`）下拉关闭，关闭途中随时可伸手抓回接管，速度无缝交接；确认框与本轮小结在手机端原生底部弹出，搜索弹窗贴顶防键盘遮挡。
+4. **顶部安全区 Banner Toast**：手机端通知停靠在顶栏下方（永不挡住选项与底栏），支持**向上滑（与入场同轴）**与左右划走；桌面端自动落位右下角并支持向下滑关闭。
+5. **可手指直拖的等距原理仪 + 真正离线 PWA**：`Fig 2`（盈亏平衡台）与 `Fig 3`（PLC 仿形仪）支持直接在图面上左右手指滑动调参，同时配备 `40px` 触控滑杆；内置 `sw.js` 离线缓存，添加到手机主屏幕后断网也可全量刷题、复盘与模考。
 
 ## 部署到 GitHub Pages
 
-1. 解压 `marketing-quiz-github-pages-v6.zip`，将 `marketing-quiz-v6/` **内部全部文件**（含 `.nojekyll`、`icons/` 与 `.github/` 文件夹）推送或上传至 GitHub 仓库 `main` 分支根目录。
+1. 解压 `marketing-quiz-github-pages-v7.zip`，将 `marketing-quiz-v7/` **内部全部文件**（含 `.nojekyll`、`sw.js`、`icons/` 与 `.github/`）推送或上传至 GitHub 仓库 `main` 分支根目录。
 2. 进入仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**（或 `Deploy from a branch` → `main` / `/(root)`）。

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   anatomy.js v6 — Crafted Isometric SVG Mechanical Explainers for Marketing
+   anatomy.js v7 — Crafted Isometric SVG Mechanical Explainers for Marketing
    Follows Anatomy craft rules:
      - Solid 4-tone shaded prisms + corner bevels + sideSeam wrapping corners
      - Painter's order sorted back-to-front by depthOf()
@@ -758,6 +758,44 @@
       if (!done && rafId === null) { lastT = 0; rafId = requestAnimationFrame(step); }
     }
 
+    // Direct 1:1 horizontal finger/pointer drag on Fig 2 isometric stage (vertical scroll stays native)
+    (() => {
+      let ptrId = null, sx = 0, sy = 0, locked = false, aborted = false, startQ = 200;
+      stageEl.addEventListener('pointerdown', (e) => {
+        if (ptrId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        ptrId = e.pointerId; sx = e.clientX; sy = e.clientY; locked = false; aborted = false; startQ = target.q;
+      });
+      stageEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== ptrId || aborted) return;
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (!locked) {
+          if (Math.hypot(dx, dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx) * 1.15) { aborted = true; return; }
+          locked = true;
+          try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        const span = Math.max(160, stageEl.clientWidth * 0.65);
+        const nextQ = Math.round((startQ + (dx / span) * (qMax - qMin)) / 10) * 10;
+        const clamped = Math.max(qMin, Math.min(qMax, nextQ));
+        if (clamped !== target.q) {
+          target.q = clamped;
+          const rng = document.getElementById('rng-be-q');
+          const lbl = document.getElementById('val-be-q');
+          if (rng) rng.value = String(clamped);
+          if (lbl) lbl.textContent = String(clamped);
+          syncAria();
+          syncRun();
+        }
+      });
+      const done = (e) => {
+        if (e.pointerId !== ptrId) return;
+        if (locked) announce(`产量 ${target.q} 件，单位固定成本 ${(target.f / target.q).toFixed(1)} 元`);
+        ptrId = null; locked = false;
+      };
+      stageEl.addEventListener('pointerup', done);
+      stageEl.addEventListener('pointercancel', done);
+    })();
+
     // Keyboard stepping for Q directly on focused stage
     stageEl.addEventListener('keydown', (e) => {
       let delta = 0;
@@ -1019,6 +1057,32 @@
       }
       if (rafId === null && labActive && visible && !document.hidden) { lastT = 0; rafId = requestAnimationFrame(step); }
     }
+
+    // Direct 1:1 horizontal finger/pointer drag on Fig 3 PLC isometric stage
+    (() => {
+      let ptrId = null, sx = 0, sy = 0, locked = false, aborted = false, startP = 38;
+      stageEl.addEventListener('pointerdown', (e) => {
+        if (ptrId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        ptrId = e.pointerId; sx = e.clientX; sy = e.clientY; locked = false; aborted = false; startP = touring ? animPct : targetPct;
+      });
+      stageEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== ptrId || aborted) return;
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (!locked) {
+          if (Math.hypot(dx, dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx) * 1.15) { aborted = true; return; }
+          locked = true;
+          pauseTour();
+          try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        const span = Math.max(160, stageEl.clientWidth * 0.65);
+        const nextP = Math.round(Math.max(4, Math.min(96, startP + (dx / span) * 92)));
+        if (nextP !== Math.round(targetPct)) applyUserPct(nextP, true);
+      });
+      const done = (e) => { if (e.pointerId === ptrId) { ptrId = null; locked = false; } };
+      stageEl.addEventListener('pointerup', done);
+      stageEl.addEventListener('pointercancel', done);
+    })();
 
     stageEl.addEventListener('pointerenter', () => { touring = false; clearTimeout(idleTimer); });
     stageEl.addEventListener('keydown', (e) => {

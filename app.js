@@ -1,5 +1,5 @@
 /* ==========================================================================
-   app.js v6 — 市场营销 500 题 完整端到端状态机、持久化模考、独立错题本、
+   app.js v7 — 市场营销 500 题 移动优先原生 App-Shell 状态机、物理弹簧抽屉、独立错题本、
                原理图解双向联动、防重复 CSPRNG 乱序与全链路无障碍焦点管理
    Zero dependencies · Interruptible · Keyboard-Instant · Mobile-Native
    ========================================================================== */
@@ -341,6 +341,7 @@
 
   /* ---------- Runtime Session State ---------- */
   let currentView = 'home';
+  let previousBrowseView = 'home';
   let examScope = 'all';
   let matrixFilter = 'all';
   let autoNextTimer = null;
@@ -394,6 +395,18 @@
     btnHome: $('btn-home'),
     btnMobileLab: $('btn-mobile-lab'),
     btnMobileSettings: $('btn-mobile-settings'),
+    btnMobileBack: $('btn-mobile-back'),
+    mobilePracticeTitle: $('mobile-practice-title'),
+    mobileExamTimer: $('mobile-exam-timer'),
+    btnMobileStudy: $('btn-mobile-study'),
+    btnMobileShuffle: $('btn-mobile-shuffle'),
+    btnPracticeSettings: $('btn-practice-settings'),
+    mobileProgressBar: $('mobile-progress-bar'),
+    mobileStreakRow: $('mobile-streak-row'),
+    mobileStreakText: $('mobile-streak-text'),
+    btnDockPrev: $('btn-dock-prev'),
+    btnDockNext: $('btn-dock-next'),
+    btnDockSubmit: $('btn-dock-submit'),
     btnSearch: $('btn-search'),
     btnDensity: $('btn-density'),
     btnSound: $('btn-sound'),
@@ -657,6 +670,10 @@
     if (dom.prefShuffleOpts) dom.prefShuffleOpts.checked = !!state.prefs.shuffleOptions;
     if (dom.prefStrictMastery) dom.prefStrictMastery.checked = state.prefs.masteryThreshold === 2;
     if (dom.toggleStudyMode) dom.toggleStudyMode.checked = !!state.studyMode;
+    if (dom.btnMobileStudy) {
+      dom.btnMobileStudy.classList.toggle('active', !!state.studyMode);
+      dom.btnMobileStudy.setAttribute('aria-pressed', String(!!state.studyMode));
+    }
     if (dom.msThemeLight) dom.msThemeLight.classList.toggle('active', !isDark);
     if (dom.msThemeDark) dom.msThemeDark.classList.toggle('active', isDark);
     if (dom.msDensComfort) dom.msDensComfort.classList.toggle('active', !isCompact);
@@ -759,12 +776,28 @@
     dom.activeExamText.textContent = `模考 ${done}/${exam.ids.length} · 剩 ${formatTime(rem)}`;
   }
 
+  function scrollActiveViewToTop(smooth = false) {
+    const el = dom.views[currentView];
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: (smooth && !FX.isReducedMotion()) ? 'smooth' : 'auto' });
+  }
+
   function switchView(viewName, { instant = true, scrollTargetId = null, cancelWave = true } = {}) {
     if (!dom.views[viewName]) return;
     clearTimeout(autoNextTimer);
     clearTimeout(swapTimer);
     cardSpring.stop();
     if (cancelWave) FX.cancelDistortionWave();
+
+    // Native iOS TabBar feel: tapping the already-active browse tab smoothly scrolls to top
+    if (viewName === currentView && !scrollTargetId && viewName !== 'practice') {
+      scrollActiveViewToTop(true);
+      return;
+    }
+
+    if (currentView !== 'practice' && viewName === 'practice') {
+      previousBrowseView = currentView;
+    }
 
     currentView = viewName;
     updateSegIndicator(viewName);
@@ -813,8 +846,8 @@
         const el = document.getElementById(scrollTargetId);
         if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
       });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else if (viewName === 'practice' || viewName === 'stats') {
+      scrollActiveViewToTop(false);
     }
   }
 
@@ -1230,8 +1263,13 @@
   function tickExamTimer() {
     if (!state.activeExam) { stopExamTimer(); syncActiveExamBar(); return; }
     const rem = getExamRemainingSec();
-    dom.examTimer.textContent = formatTime(rem);
+    const formatted = formatTime(rem);
+    dom.examTimer.textContent = formatted;
     dom.examTimer.classList.toggle('urgent', rem <= 120);
+    if (dom.mobileExamTimer) {
+      dom.mobileExamTimer.textContent = formatted;
+      dom.mobileExamTimer.classList.toggle('urgent', rem <= 120);
+    }
     syncActiveExamBar();
     if (rem <= 0) {
       stopExamTimer();
@@ -1508,12 +1546,18 @@
     const hideShuffle = isExam || isRev;
     dom.practiceModeChip.textContent = session.label;
     dom.practiceModeChip.title = session.label;
+    if (dom.mobilePracticeTitle) dom.mobilePracticeTitle.textContent = session.label;
     dom.examTimer.classList.toggle('hidden', !isExam);
+    if (dom.mobileExamTimer) dom.mobileExamTimer.classList.toggle('hidden', !isExam);
     dom.studyToggleWrap.classList.toggle('hidden', isExam || isRev);
+    if (dom.btnMobileStudy) dom.btnMobileStudy.classList.toggle('hidden', isExam || isRev);
     dom.btnQuickShuffle.classList.toggle('hidden', isExam || isSeq || isRev);
+    if (dom.btnMobileShuffle) dom.btnMobileShuffle.classList.toggle('hidden', isExam || isSeq || isRev);
     dom.practicePrefs.classList.toggle('hidden', isExam || isRev);
     dom.gooeyCombo.classList.toggle('hidden', isExam || isRev || state.streak < 2);
+    if (dom.mobileStreakRow) dom.mobileStreakRow.classList.toggle('hidden', isExam || isRev || state.streak < 2);
     dom.btnSubmitExam.classList.toggle('hidden', !isExam);
+    if (dom.btnDockSubmit) dom.btnDockSubmit.classList.toggle('hidden', !isExam);
     dom.btnSidebarSubmit.classList.toggle('hidden', !isExam);
     dom.btnSheetSubmit.classList.toggle('hidden', !isExam);
     dom.btnSidebarShuffle.classList.toggle('hidden', hideShuffle);
@@ -1580,6 +1624,7 @@
     dom.sheetTriggerLabel.textContent = `${pos}/${total}`;
     const progress = total > 0 ? pos / total : 0;
     dom.progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+    if (dom.mobileProgressBar) dom.mobileProgressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
     dom.progressAria.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
 
     dom.qTypeBadge.textContent = q.type === 'single' ? '单选题' : '判断题';
@@ -1601,7 +1646,14 @@
     if (!isExam && !isReview && state.streak >= 2) {
       dom.gooeyCombo.classList.remove('hidden');
       dom.comboText.textContent = `连对 ${state.streak}`;
-    } else dom.gooeyCombo.classList.add('hidden');
+      if (dom.mobileStreakRow && dom.mobileStreakText) {
+        dom.mobileStreakRow.classList.remove('hidden');
+        dom.mobileStreakText.textContent = `连对 ${state.streak} 题`;
+      }
+    } else {
+      dom.gooeyCombo.classList.add('hidden');
+      if (dom.mobileStreakRow) dom.mobileStreakRow.classList.add('hidden');
+    }
 
     const reveal = !isExam && (state.studyMode || !!record || isReview);
     const okSvg = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -1658,16 +1710,18 @@
       dom.btnRelatedTopic.textContent = `乱序练「${q.category}」→`;
     } else dom.answerPanel.classList.add('hidden');
 
-    dom.btnPrev.disabled = session.index <= 0;
-    if (isExam && session.index >= total - 1) {
-      dom.btnNext.disabled = false;
-      dom.btnNext.innerHTML = `<span>检查交卷</span>`;
-    } else if (!isExam && session.index >= total - 1) {
-      dom.btnNext.disabled = false;
-      dom.btnNext.innerHTML = `<span>本轮小结</span>`;
-    } else {
-      dom.btnNext.disabled = false;
-      dom.btnNext.innerHTML = `<span>下一题</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
+    const atStart = session.index <= 0;
+    dom.btnPrev.disabled = atStart;
+    if (dom.btnDockPrev) dom.btnDockPrev.disabled = atStart;
+    let nextHtml;
+    if (isExam && session.index >= total - 1) nextHtml = `<span>检查交卷</span>`;
+    else if (!isExam && session.index >= total - 1) nextHtml = `<span>本轮小结</span>`;
+    else nextHtml = `<span>下一题</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
+    dom.btnNext.disabled = false;
+    dom.btnNext.innerHTML = nextHtml;
+    if (dom.btnDockNext) {
+      dom.btnDockNext.disabled = false;
+      dom.btnDockNext.innerHTML = nextHtml;
     }
 
     if (instant || FX.isReducedMotion()) cardSpring.set(0);
@@ -1736,6 +1790,18 @@
     syncMistakeBadges();
     renderQuestion({ instant: true });
     updateMatrixCell(qid);
+    if ((!isCorrect || !state.prefs.autoNext) && window.innerWidth < 1024 && dom.answerPanel && dom.views.practice) {
+      requestAnimationFrame(() => {
+        const panelRect = dom.answerPanel.getBoundingClientRect();
+        const scrollerRect = dom.views.practice.getBoundingClientRect();
+        if (panelRect.bottom > scrollerRect.bottom - 6) {
+          dom.views.practice.scrollBy({
+            top: panelRect.bottom - scrollerRect.bottom + 14,
+            behavior: FX.isReducedMotion() ? 'auto' : 'smooth'
+          });
+        }
+      });
+    }
 
     const isLast = session.index >= session.ids.length - 1;
     if (isCorrect && state.prefs.autoNext) {
@@ -1770,7 +1836,11 @@
 
   function goPrev({ instant = false } = {}) {
     clearTimeout(autoNextTimer);
-    if (session.index > 0) { session.index -= 1; renderQuestion({ instant, direction: -1 }); }
+    if (session.index > 0) {
+      session.index -= 1;
+      if (dom.views.practice) dom.views.practice.scrollTop = 0;
+      renderQuestion({ instant, direction: -1 });
+    }
   }
   function goNext({ instant = false } = {}) {
     clearTimeout(autoNextTimer);
@@ -1780,6 +1850,7 @@
       return;
     }
     session.index += 1;
+    if (dom.views.practice) dom.views.practice.scrollTop = 0;
     renderQuestion({ instant, direction: 1 });
   }
 
@@ -2097,31 +2168,21 @@
     FX.Toast.show(`已导出 ${list.length} 道错题为 Markdown`, 'success');
   }
 
-  /* ---------- Draggable Bottom Sheets (Shared Factory: Handle + Top-of-Scroll Drag) ---------- */
+  /* ---------- Interruptible Physics Spring Bottom Sheets ---------- */
+  let answerSheetCtrl = null;
+  let settingsSheetCtrl = null;
+
   function openSheet() {
     clearTimeout(autoNextTimer);
     if (settingsOpen) closeSettingsSheet();
     rememberFocus();
-    sheetOpen = true;
     renderMatrix();
-    dom.sheetBackdrop.classList.add('open');
-    dom.answerSheet.classList.remove('dragging');
-    dom.answerSheet.style.transform = '';
-    dom.sheetBackdrop.style.opacity = '';
-    dom.answerSheet.classList.add('open');
-    syncOverlayLock();
-    highlightCurrentMatrixCell();
+    if (answerSheetCtrl) answerSheetCtrl.open();
+    requestAnimationFrame(() => highlightCurrentMatrixCell());
   }
 
   function closeSheet() {
-    if (!sheetOpen) return;
-    sheetOpen = false;
-    dom.sheetBackdrop.classList.remove('open');
-    dom.answerSheet.classList.remove('open', 'dragging');
-    dom.answerSheet.style.transform = '';
-    dom.sheetBackdrop.style.opacity = '';
-    syncOverlayLock();
-    restoreFocus();
+    if (answerSheetCtrl) answerSheetCtrl.close();
   }
 
   function openSettingsSheet() {
@@ -2129,95 +2190,36 @@
     if (sheetOpen) closeSheet();
     rememberFocus();
     syncAllPrefsUI();
-    settingsOpen = true;
-    dom.settingsBackdrop.classList.add('open');
-    dom.settingsSheet.classList.remove('dragging');
-    dom.settingsSheet.style.transform = '';
-    dom.settingsBackdrop.style.opacity = '';
-    dom.settingsSheet.classList.add('open');
-    syncOverlayLock();
+    if (settingsSheetCtrl) settingsSheetCtrl.open();
   }
 
   function closeSettingsSheet() {
-    if (!settingsOpen) return;
-    settingsOpen = false;
-    dom.settingsBackdrop.classList.remove('open');
-    dom.settingsSheet.classList.remove('open', 'dragging');
-    dom.settingsSheet.style.transform = '';
-    dom.settingsBackdrop.style.opacity = '';
-    syncOverlayLock();
-    restoreFocus();
-  }
-
-  function attachSheetDrag({ sheet, backdrop, handleZone, scrollEl, isOpen, onClose }) {
-    let activeId = null, dragging = false, fromScroll = false;
-    let startY = 0, startX = 0, offset = 0, history = [];
-
-    function begin(e, viaScroll) {
-      if (!isOpen() || activeId !== null) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      activeId = e.pointerId; fromScroll = viaScroll; dragging = !viaScroll;
-      startY = e.clientY; startX = e.clientX; offset = 0;
-      history = [{ y: e.clientY, t: performance.now() }];
-      if (dragging) {
-        sheet.classList.add('dragging');
-        backdrop.style.transition = 'none';
-        try { handleZone.setPointerCapture(e.pointerId); } catch (_) {}
-      }
-    }
-
-    function move(e) {
-      if (e.pointerId !== activeId) return;
-      const dy = e.clientY - startY, dx = e.clientX - startX;
-      if (!dragging) {
-        if (Math.abs(dy) < 8) return;
-        if (fromScroll && scrollEl && scrollEl.scrollTop <= 0 && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-          dragging = true; startY = e.clientY;
-          sheet.classList.add('dragging'); backdrop.style.transition = 'none';
-          try { scrollEl.setPointerCapture(e.pointerId); } catch (_) {}
-        } else { activeId = null; return; }
-      }
-      const rawDy = e.clientY - startY;
-      const h = sheet.offsetHeight || 420;
-      offset = rawDy < 0 ? FX.rubberband(rawDy, h, 0.35) : rawDy;
-      sheet.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
-      backdrop.style.opacity = String(Math.max(0, Math.min(1, 1 - offset / h)));
-      history.push({ y: e.clientY, t: performance.now() });
-      if (history.length > 6) history.shift();
-    }
-
-    function end(e) {
-      if (e.pointerId !== activeId) return;
-      const wasDragging = dragging;
-      activeId = null; dragging = false;
-      if (!wasDragging) return;
-      sheet.classList.remove('dragging');
-      backdrop.style.transition = '';
-      const h = sheet.offsetHeight || 420;
-      let vy = 0;
-      if (history.length >= 2) {
-        const a = history[0], b = history[history.length - 1];
-        vy = (b.y - a.y) / (Math.max(1, b.t - a.t) / 1000);
-      }
-      if (offset > h * 0.3 || vy > 420) onClose();
-      else { sheet.style.transform = ''; backdrop.style.opacity = ''; }
-    }
-
-    handleZone.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) begin(e, false); });
-    handleZone.addEventListener('pointermove', move);
-    handleZone.addEventListener('pointerup', end);
-    handleZone.addEventListener('pointercancel', end);
-    if (scrollEl) {
-      scrollEl.addEventListener('pointerdown', (e) => { if (scrollEl.scrollTop <= 0) begin(e, true); }, { passive: true });
-      scrollEl.addEventListener('pointermove', move);
-      scrollEl.addEventListener('pointerup', end);
-      scrollEl.addEventListener('pointercancel', end);
-    }
+    if (settingsSheetCtrl) settingsSheetCtrl.close();
   }
 
   function bindSheetGesture() {
-    attachSheetDrag({ sheet: dom.answerSheet, backdrop: dom.sheetBackdrop, handleZone: dom.sheetHandleZone, scrollEl: dom.mobileMatrixGrid, isOpen: () => sheetOpen, onClose: closeSheet });
-    attachSheetDrag({ sheet: dom.settingsSheet, backdrop: dom.settingsBackdrop, handleZone: dom.settingsHandleZone, scrollEl: dom.settingsSheetBody, isOpen: () => settingsOpen, onClose: closeSettingsSheet });
+    answerSheetCtrl = new FX.SpringSheet({
+      sheet: dom.answerSheet,
+      backdrop: dom.sheetBackdrop,
+      handleZone: dom.sheetHandleZone,
+      scrollEl: dom.mobileMatrixGrid,
+      onOpenChange: (isOpen) => {
+        sheetOpen = isOpen;
+        syncOverlayLock();
+        if (!isOpen) restoreFocus();
+      }
+    });
+    settingsSheetCtrl = new FX.SpringSheet({
+      sheet: dom.settingsSheet,
+      backdrop: dom.settingsBackdrop,
+      handleZone: dom.settingsHandleZone,
+      scrollEl: dom.settingsSheetBody,
+      onOpenChange: (isOpen) => {
+        settingsOpen = isOpen;
+        syncOverlayLock();
+        if (!isOpen) restoreFocus();
+      }
+    });
   }
 
   /* ---------- Horizontal 1:1 Card Swipe (Edge-Back-Swipe Protected + Live Peek) ---------- */
@@ -2284,7 +2286,7 @@
     viewport.addEventListener('pointercancel', release);
   }
 
-  /* ---------- VisualViewport Software Keyboard Manager ---------- */
+  /* ---------- VisualViewport Locked App-Shell & Software Keyboard Manager ---------- */
   function bindMobileKeyboard() {
     let baseH = window.innerHeight;
     const isEditable = (el) => el && el.tagName && /^(input|textarea|select)$/i.test(el.tagName);
@@ -2292,10 +2294,15 @@
     function syncViewport() {
       const vv = window.visualViewport;
       const h = vv ? vv.height : window.innerHeight;
+      document.documentElement.style.setProperty('--app-h', `${Math.round(h)}px`);
       document.documentElement.style.setProperty('--vvh', `${Math.round(h)}px`);
+      // Guard against iOS Safari visualViewport offset drift when keyboard dismisses
+      if (vv && vv.offsetTop > 0 && window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
       const editing = isEditable(document.activeElement);
       if (!editing && h > baseH - 40) baseH = h;
-      document.body.classList.toggle('kbd-open', editing && (baseH - h > 120));
+      document.body.classList.toggle('kbd-open', editing && (baseH - h > 110));
     }
 
     if (window.visualViewport) {
@@ -2303,9 +2310,14 @@
       window.visualViewport.addEventListener('scroll', syncViewport);
     }
     window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', () => setTimeout(syncViewport, 180), { passive: true });
     document.addEventListener('focusin', () => setTimeout(syncViewport, 80));
-    document.addEventListener('focusout', () => setTimeout(() => { document.body.classList.remove('kbd-open'); syncViewport(); }, 100));
+    document.addEventListener('focusout', () => setTimeout(() => {
+      document.body.classList.remove('kbd-open');
+      syncViewport();
+    }, 100));
     syncViewport();
+    // Unlock immediate :active feedback on iOS Safari
     window.addEventListener('touchstart', () => {}, { passive: true });
   }
 
@@ -2490,7 +2502,7 @@
 
   /* ---------- Export / Import Progress JSON ---------- */
   function exportProgress() {
-    const payload = { version: 6, exportedAt: new Date().toISOString(), state };
+    const payload = { version: 7, exportedAt: new Date().toISOString(), state };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2536,6 +2548,21 @@
   function wireEvents() {
     dom.btnHome.addEventListener('click', () => { FX.Feedback.tap(); switchView('home'); });
     dom.btnMobileLab.addEventListener('click', () => { FX.Feedback.tap(); switchView('lab'); });
+    if (dom.btnMobileBack) dom.btnMobileBack.addEventListener('click', () => { FX.Feedback.tap(); switchView(previousBrowseView || 'home'); });
+    if (dom.btnMobileStudy) dom.btnMobileStudy.addEventListener('click', () => {
+      clearTimeout(autoNextTimer);
+      state.studyMode = !state.studyMode;
+      saveState();
+      syncAllPrefsUI();
+      renderQuestion({ instant: true });
+      FX.Feedback.tap();
+      FX.Toast.show(state.studyMode ? '已开启背题模式（直显答案）' : '已切回刷题模式', 'info', 1400);
+    });
+    if (dom.btnMobileShuffle) dom.btnMobileShuffle.addEventListener('click', () => { FX.Feedback.tap(); reshuffleCurrentSession(); });
+    if (dom.btnPracticeSettings) dom.btnPracticeSettings.addEventListener('click', () => { FX.Feedback.tap(); openSettingsSheet(); });
+    if (dom.btnDockPrev) dom.btnDockPrev.addEventListener('click', () => { FX.Feedback.tap(); goPrev(); });
+    if (dom.btnDockNext) dom.btnDockNext.addEventListener('click', () => { FX.Feedback.tap(); goNext(); });
+    if (dom.btnDockSubmit) dom.btnDockSubmit.addEventListener('click', (e) => requestSubmitExam(e));
     dom.segBtns.forEach((b) => b.addEventListener('click', () => { FX.Feedback.tap(); switchView(b.dataset.nav); }));
     dom.tabItems.forEach((t) => t.addEventListener('click', () => { FX.Feedback.tap(); switchView(t.dataset.nav); }));
 
@@ -2701,6 +2728,7 @@
       if (!cell) return;
       clearTimeout(autoNextTimer);
       session.index = Number(cell.dataset.idx);
+      if (dom.views.practice) dom.views.practice.scrollTop = 0;
       renderQuestion({ instant: true });
       if (sheetOpen) closeSheet();
     };
@@ -2968,6 +2996,11 @@
     }
     syncActiveExamBar();
     renderHome();
+
+    // Register offline PWA Service Worker safely (skipped on file:// protocol)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -10,8 +10,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="营销刷题" />
-  <meta name="description" content="市场营销学 500 题交互式刷题与错题本平台，内置防重复 CSPRNG 乱序、原地盲测、3 台可交互等距机械原理仪与真实时钟模拟考试。" />
-  <title>市场营销 500 题 · 刷题、错题本与原理图解</title>
+  <meta name="format-detection" content="telephone=no, email=no, address=no" />
+  <meta name="description" content="市场营销学 500 题移动优先原生刷题应用：离线 PWA、沉浸式单手刷题工作台、独立错题本、CSPRNG 防重复乱序、可触控等距原理仪与真实时钟模拟考试。" />
+  <title>市场营销 500 题 · 刷题与错题本</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -55,10 +56,13 @@
   <!-- Single-hue optical distortion wave canvas (Exam Submit -> Receipt only) -->
   <canvas id="distortion-canvas" class="distortion-canvas" aria-hidden="true"></canvas>
 
+  <!-- ==================== NATIVE 3-ROW LOCKED APP SHELL ==================== -->
   <div id="app" class="app-shell">
-    <!-- Translucent Sticky Header -->
+
+    <!-- ROW 1: NATIVE TOP APP BAR -->
     <header class="app-header" id="app-header">
-      <div class="header-inner">
+      <!-- Default App Bar (Always visible on desktop; visible on mobile browse views) -->
+      <div class="header-inner header-default" id="header-default">
         <button class="brand-btn" id="btn-home" type="button" aria-label="返回总览">
           <span class="brand-mark" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -66,7 +70,6 @@
             </svg>
           </span>
           <span class="brand-text">市场营销</span>
-          <!-- Single curated Liquid Metal accent across the page (~15fps, paused offscreen/hidden/reduced-motion) -->
           <span class="metal-badge" id="header-metal-badge">
             <canvas class="metal-badge-canvas" width="88" height="36" aria-hidden="true"></canvas>
             <span class="metal-badge-label tabular">500</span>
@@ -96,15 +99,21 @@
         </nav>
 
         <div class="header-actions">
-          <button class="icon-btn mobile-header-lab" id="btn-mobile-lab" type="button" aria-label="原理图解">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <button class="icon-btn mobile-only-flex" id="btn-mobile-lab" type="button" aria-label="原理图解">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
               <path d="M3 7l9 5 9-5" /><path d="M12 12v10" />
             </svg>
           </button>
           <button class="icon-btn" id="btn-search" type="button" aria-label="搜索题目" data-tooltip="搜索 (S)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />
+            </svg>
+          </button>
+          <button class="icon-btn mobile-only-flex" id="btn-mobile-settings" type="button" aria-label="偏好设置">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" />
+              <circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" />
             </svg>
           </button>
           <button class="icon-btn desktop-only" id="btn-density" type="button" aria-label="切换阅读密度" data-tooltip="舒朗/紧凑密度">
@@ -124,12 +133,6 @@
               <line x1="17" y1="9" x2="23" y2="15" />
             </svg>
           </button>
-          <button class="icon-btn mobile-header-settings" id="btn-mobile-settings" type="button" aria-label="偏好设置">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" />
-              <circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" />
-            </svg>
-          </button>
           <button class="icon-btn desktop-only" id="btn-theme" type="button" aria-label="切换明暗主题" data-tooltip="切换主题">
             <svg id="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="4" />
@@ -147,9 +150,36 @@
           </button>
         </div>
       </div>
+
+      <!-- Immersive Mobile Practice App Bar (Mobile-only when in Practice/Exam view — saves 44px!) -->
+      <div class="header-inner header-practice" id="header-practice">
+        <button class="back-pill-btn" id="btn-mobile-back" type="button" aria-label="返回上一页">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          <span class="back-pill-title" id="mobile-practice-title">全新乱序</span>
+        </button>
+
+        <div class="header-practice-right">
+          <span class="exam-timer tabular hidden" id="mobile-exam-timer" aria-live="off">30:00</span>
+          <button class="mini-pill-btn" id="btn-mobile-study" type="button" aria-pressed="false">背题</button>
+          <button class="icon-btn" id="btn-mobile-shuffle" type="button" aria-label="换一组全新顺序">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
+          </button>
+          <button class="icon-btn" id="btn-practice-settings" type="button" aria-label="刷题偏好设置">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" />
+              <circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thin flush progress hairline pinned cleanly to bottom of Practice App Bar on mobile -->
+      <div class="header-progress-line" id="header-progress-line" aria-hidden="true">
+        <div class="header-progress-fill" id="mobile-progress-bar"></div>
+      </div>
     </header>
 
-    <!-- Background Active Exam Return Bar (fixed overlay, zero CLS on main views) -->
+    <!-- Background Active Exam Return Pill (zero CLS overlay) -->
     <div class="active-exam-bar hidden" id="active-exam-bar" role="region" aria-label="进行中的模拟考试">
       <span class="active-exam-dot" aria-hidden="true"></span>
       <span class="active-exam-text" id="active-exam-text">模考进行中 · 剩 25:00</span>
@@ -159,611 +189,605 @@
       </div>
     </div>
 
-    <main class="app-main" id="app-main">
+    <!-- ROW 2: INDEPENDENT PER-VIEW NATIVE SCROLL VIEWPORT -->
+    <main class="app-viewport" id="app-main">
       <!-- ==================== VIEW: HOME ==================== -->
       <section class="view view-home active" id="view-home" aria-label="题库总览">
-        <div class="home-hero">
-          <div class="hero-copy">
-            <div class="hero-eyebrow hero-stagger" style="--stagger-delay: 0ms">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>260 单选 · 240 判断 · 本地离线持久化</span>
-            </div>
-            <h1 class="hero-title hero-stagger" style="--stagger-delay: 0ms">
-              市场营销学<br />
-              <span class="hero-title-muted">500 题精练与机械图解</span>
-            </h1>
-            <p class="hero-subtitle hero-stagger" style="--stagger-delay: 35ms">
-              每次开练由加密随机源洗牌并避开上次序列；错题自动归档至独立错题本支持原地盲测与撤销；内置 3 台交互式等距原理仪，直观演练渠道效率、盈亏平衡与 PLC 曲线。
-            </p>
-            <div class="hero-cta-row hero-stagger" style="--stagger-delay: 60ms">
-              <div class="beam-wrap beam-cta" id="hero-beam-cta">
-                <button class="btn btn-primary btn-lg" id="btn-hero-start" type="button">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" />
-                    <polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" />
-                  </svg>
-                  <span id="hero-start-label">开始乱序刷题</span>
+        <div class="view-inner">
+          <div class="home-hero">
+            <div class="hero-copy">
+              <div class="hero-eyebrow hero-stagger" style="--stagger-delay: 0ms">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>260 单选 · 240 判断 · 离线可用</span>
+              </div>
+              <h1 class="hero-title hero-stagger" style="--stagger-delay: 0ms">
+                市场营销学<br />
+                <span class="hero-title-muted">500 题精练与机械图解</span>
+              </h1>
+              <p class="hero-subtitle hero-stagger" style="--stagger-delay: 35ms">
+                每次开练避开上次序列；错题自动归档至错题本支持原地盲测与撤销；内置 3 台可触控等距原理仪，直观演练渠道效率、盈亏平衡与 PLC 曲线。
+              </p>
+              <div class="hero-cta-row hero-stagger" style="--stagger-delay: 60ms">
+                <div class="beam-wrap beam-cta" id="hero-beam-cta">
+                  <button class="btn btn-primary btn-lg" id="btn-hero-start" type="button">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" />
+                      <polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" />
+                    </svg>
+                    <span id="hero-start-label">开始乱序刷题</span>
+                  </button>
+                </div>
+                <button class="btn btn-secondary btn-lg hidden" id="btn-hero-resume" type="button">
+                  <span id="hero-resume-label">继续上次进度</span>
                 </button>
+                <div class="hero-sub-ctas">
+                  <button class="btn btn-secondary" id="btn-hero-mistakes" type="button">
+                    <span>错题本</span>
+                    <span class="btn-count tabular hidden" id="hero-mistake-pill">0</span>
+                  </button>
+                  <button class="btn btn-ghost" id="btn-hero-lab" type="button">
+                    <span>原理图解</span>
+                  </button>
+                </div>
               </div>
-              <button class="btn btn-secondary btn-lg hidden" id="btn-hero-resume" type="button">
-                <span id="hero-resume-label">继续上次进度</span>
+
+              <div class="hero-shuffle-bar hero-stagger" style="--stagger-delay: 85ms">
+                <label class="inline-switch">
+                  <input type="checkbox" id="home-pref-shuffle-every" checked />
+                  <span>每次开练自动乱序</span>
+                </label>
+                <label class="inline-switch">
+                  <input type="checkbox" id="home-pref-shuffle-opts" />
+                  <span>单选选项乱序</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="hero-metric-card hero-stagger" style="--stagger-delay: 75ms">
+              <div class="ring-wrap">
+                <svg class="progress-ring" width="112" height="112" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="ring-track" cx="60" cy="60" r="50" />
+                  <circle class="ring-fill" id="home-ring-fill" cx="60" cy="60" r="50" />
+                </svg>
+                <div class="ring-center">
+                  <span class="ring-value tabular" id="home-progress-pct">0%</span>
+                  <span class="ring-label">覆盖率</span>
+                </div>
+              </div>
+              <div class="metric-grid">
+                <div class="metric-cell">
+                  <span class="metric-val tabular" id="home-answered">0</span>
+                  <span class="metric-lbl">已刷 / 500</span>
+                </div>
+                <div class="metric-cell">
+                  <span class="metric-val tabular text-success" id="home-accuracy">--</span>
+                  <span class="metric-lbl">正确率</span>
+                </div>
+                <button class="metric-cell metric-cell-click" id="metric-jump-mistakes" type="button" aria-label="前往错题本">
+                  <span class="metric-val tabular text-danger" id="home-wrong-count">0</span>
+                  <span class="metric-lbl">待消错题 →</span>
+                </button>
+                <div class="metric-cell">
+                  <span class="metric-val tabular text-warning" id="home-best-streak">0</span>
+                  <span class="metric-lbl">最高连对</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-section">
+            <div class="section-head">
+              <h2 class="section-title">练习模式</h2>
+              <span class="section-meta" id="home-shuffle-meta">已开启每次自动换序</span>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-card" data-start-mode="random" type="button">
+                <span class="mode-icon icon-accent" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">全新乱序</span>
+                  <span class="mode-desc" title="每次开练避开上次顺序，告别背题位">避开上次顺序，告别背题位</span>
+                </span>
+                <span class="mode-stat tabular">500</span>
               </button>
-              <button class="btn btn-secondary btn-lg" id="btn-hero-mistakes" type="button">
-                <span>错题本</span>
-                <span class="btn-count tabular hidden" id="hero-mistake-pill">0</span>
+
+              <button class="mode-card" data-open-view="mistakes" type="button">
+                <span class="mode-icon icon-danger" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="10" y1="8" x2="16" y2="14" /><line x1="16" y1="8" x2="10" y2="14" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">错题本</span>
+                  <span class="mode-desc" title="高频筛查、原地盲测与 Markdown 导出">高频筛查、原地盲测与导出</span>
+                </span>
+                <span class="mode-stat tabular" id="mode-stat-wrong">0 题</span>
               </button>
-              <button class="btn btn-ghost btn-lg" id="btn-hero-lab" type="button">
-                <span>原理图解</span>
+
+              <button class="mode-card" data-open-view="lab" type="button">
+                <span class="mode-icon icon-accent" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" /><path d="M3 7l9 5 9-5" /><path d="M12 12v10" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">原理图解</span>
+                  <span class="mode-desc" title="渠道效率 / 盈亏平衡 / PLC 机械仿真">渠道 / 盈亏平衡 / PLC</span>
+                </span>
+                <span class="mode-stat tabular">3 台</span>
+              </button>
+
+              <button class="mode-card" data-start-mode="single" type="button">
+                <span class="mode-icon icon-slate" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">单选专项</span>
+                  <span class="mode-desc" title="260 道概念辨析，支持选项打乱">260 题概念辨析，可选乱序</span>
+                </span>
+                <span class="mode-stat tabular" id="mode-stat-single">0/260</span>
+              </button>
+
+              <button class="mode-card" data-start-mode="judge" type="button">
+                <span class="mode-icon icon-success" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">判断专项</span>
+                  <span class="mode-desc" title="240 道正误速判，识别偷换概念">240 题正误速判，抓概念陷阱</span>
+                </span>
+                <span class="mode-stat tabular" id="mode-stat-judge">0/240</span>
+              </button>
+
+              <button class="mode-card" data-start-mode="sequential" type="button">
+                <span class="mode-icon icon-warning" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+                </span>
+                <span class="mode-body">
+                  <span class="mode-title">按号浏览</span>
+                  <span class="mode-desc" title="原序 #1→#500 核对，另附收藏入口">#1→#500 原序检索核对</span>
+                </span>
+                <span class="mode-stat tabular" id="mode-stat-seq">#1</span>
               </button>
             </div>
-
-            <div class="hero-shuffle-bar hero-stagger" style="--stagger-delay: 85ms">
-              <label class="inline-switch">
-                <input type="checkbox" id="home-pref-shuffle-every" checked />
-                <span>每次开练自动乱序（不与上次重复）</span>
-              </label>
-              <label class="inline-switch">
-                <input type="checkbox" id="home-pref-shuffle-opts" />
-                <span>单选题选项乱序</span>
-              </label>
-            </div>
           </div>
 
-          <div class="hero-metric-card hero-stagger" style="--stagger-delay: 75ms">
-            <div class="ring-wrap">
-              <svg class="progress-ring" width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="ring-track" cx="60" cy="60" r="50" />
-                <circle class="ring-fill" id="home-ring-fill" cx="60" cy="60" r="50" />
-              </svg>
-              <div class="ring-center">
-                <span class="ring-value tabular" id="home-progress-pct">0%</span>
-                <span class="ring-label">覆盖率</span>
+          <div class="bento-section">
+            <div class="section-head">
+              <h2 class="section-title">章节模块</h2>
+              <div class="section-meta-group">
+                <button class="text-link-btn" id="btn-home-fav-quick" type="button">收藏夹 (<span id="home-fav-count" class="tabular">0</span>)</button>
+                <span class="section-meta desktop-only-inline">点击任一模块立即开练</span>
               </div>
             </div>
-            <div class="metric-grid">
-              <div class="metric-cell">
-                <span class="metric-val tabular" id="home-answered">0</span>
-                <span class="metric-lbl">已刷 / 500</span>
-              </div>
-              <div class="metric-cell">
-                <span class="metric-val tabular text-success" id="home-accuracy">--</span>
-                <span class="metric-lbl">正确率</span>
-              </div>
-              <button class="metric-cell metric-cell-click" id="metric-jump-mistakes" type="button" aria-label="前往错题本">
-                <span class="metric-val tabular text-danger" id="home-wrong-count">0</span>
-                <span class="metric-lbl">待消错题 →</span>
-              </button>
-              <div class="metric-cell">
-                <span class="metric-val tabular text-warning" id="home-best-streak">0</span>
-                <span class="metric-lbl">最高连对</span>
-              </div>
+            <div class="chapter-grid" id="home-chapter-grid"></div>
+          </div>
+
+          <div class="bento-section utility-row">
+            <div class="utility-actions">
+              <button class="btn btn-ghost btn-sm" id="btn-export-data" type="button">导出备份 (.json)</button>
+              <button class="btn btn-ghost btn-sm" id="btn-import-data" type="button">导入备份</button>
+              <input type="file" id="import-file-input" accept="application/json,.json" class="hidden" />
             </div>
-          </div>
-        </div>
-
-        <!-- Mode Bento Grid (3x2 symmetrical) -->
-        <div class="bento-section">
-          <div class="section-head">
-            <h2 class="section-title">练习模式</h2>
-            <span class="section-meta" id="home-shuffle-meta">已开启每次自动换序</span>
-          </div>
-          <div class="mode-grid">
-            <button class="mode-card" data-start-mode="random" type="button">
-              <span class="mode-icon icon-accent" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">全新乱序刷题</span>
-                <span class="mode-desc" title="每次开练避开上次顺序，告别背题位">每次开练避开上次顺序，告别背题位</span>
-              </span>
-              <span class="mode-stat tabular">500</span>
-            </button>
-
-            <button class="mode-card" data-open-view="mistakes" type="button">
-              <span class="mode-icon icon-danger" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="10" y1="8" x2="16" y2="14" /><line x1="16" y1="8" x2="10" y2="14" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">错题本管理</span>
-                <span class="mode-desc" title="高频筛查、原地盲测与 Markdown 导出">高频筛查、原地盲测与 Markdown 导出</span>
-              </span>
-              <span class="mode-stat tabular" id="mode-stat-wrong">0 题</span>
-            </button>
-
-            <button class="mode-card" data-open-view="lab" type="button">
-              <span class="mode-icon icon-accent" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" /><path d="M3 7l9 5 9-5" /><path d="M12 12v10" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">等距原理图解</span>
-                <span class="mode-desc" title="渠道效率 / 盈亏平衡 / PLC 机械仿真">渠道效率 / 盈亏平衡 / PLC 机械仿真</span>
-              </span>
-              <span class="mode-stat tabular">3 台</span>
-            </button>
-
-            <button class="mode-card" data-start-mode="single" type="button">
-              <span class="mode-icon icon-slate" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">单选题专项</span>
-                <span class="mode-desc" title="260 道概念辨析，支持选项打乱">260 道概念辨析，支持选项打乱</span>
-              </span>
-              <span class="mode-stat tabular" id="mode-stat-single">0/260</span>
-            </button>
-
-            <button class="mode-card" data-start-mode="judge" type="button">
-              <span class="mode-icon icon-success" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">判断题专项</span>
-                <span class="mode-desc" title="240 道正误速判，识别偷换概念">240 道正误速判，识别偷换概念</span>
-              </span>
-              <span class="mode-stat tabular" id="mode-stat-judge">0/240</span>
-            </button>
-
-            <button class="mode-card" data-start-mode="sequential" type="button">
-              <span class="mode-icon icon-warning" aria-hidden="true">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
-              </span>
-              <span class="mode-body">
-                <span class="mode-title">按题号浏览</span>
-                <span class="mode-desc" title="原序 #1→#500 核对，另附收藏入口">原序 #1→#500 核对，另附收藏入口</span>
-              </span>
-              <span class="mode-stat tabular" id="mode-stat-seq">#1</span>
+            <button class="hold-btn hold-btn-sm" id="btn-hold-reset" type="button" aria-label="长按 1.5 秒（或按住空格/回车）清空全部进度">
+              <span class="hold-fill" aria-hidden="true"></span>
+              <span class="hold-label">长按 1.5s 清空全部进度</span>
             </button>
           </div>
-        </div>
-
-        <!-- Chapter Breakdown (4x2 symmetrical: 7 modules + 1 smart slot) -->
-        <div class="bento-section">
-          <div class="section-head">
-            <h2 class="section-title">章节模块</h2>
-            <div class="section-meta-group">
-              <button class="text-link-btn" id="btn-home-fav-quick" type="button">收藏夹 (<span id="home-fav-count" class="tabular">0</span>)</button>
-              <span class="section-meta">点击任一模块立即开练</span>
-            </div>
-          </div>
-          <div class="chapter-grid" id="home-chapter-grid"></div>
-        </div>
-
-        <!-- Data & Safe Reset Utilities -->
-        <div class="bento-section utility-row">
-          <div class="utility-actions">
-            <button class="btn btn-ghost btn-sm" id="btn-export-data" type="button">导出进度备份 (.json)</button>
-            <button class="btn btn-ghost btn-sm" id="btn-import-data" type="button">导入进度</button>
-            <input type="file" id="import-file-input" accept="application/json,.json" class="hidden" />
-          </div>
-          <button class="hold-btn hold-btn-sm" id="btn-hold-reset" type="button" aria-label="长按 1.5 秒（或按住空格/回车）清空全部进度">
-            <span class="hold-fill" aria-hidden="true"></span>
-            <span class="hold-label">长按 1.5s 清空全部进度</span>
-          </button>
         </div>
       </section>
 
       <!-- ==================== VIEW: PRACTICE / EXAM ACTIVE ==================== -->
       <section class="view view-practice" id="view-practice" aria-label="答题工作台">
-        <div class="practice-layout">
-          <div class="practice-stage">
-            <div class="stage-topbar">
-              <div class="stage-meta-left">
-                <button class="pill-chip chip-mode" id="practice-mode-chip" type="button" aria-label="返回总览">全新乱序</button>
-                <span class="exam-timer tabular hidden" id="exam-timer" aria-live="off">30:00</span>
-                <label class="toggle-pill" id="study-toggle-wrap" title="背题模式 (T)">
-                  <input type="checkbox" id="toggle-study-mode" />
-                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                  <span class="toggle-text">背题</span>
-                </label>
-                <button class="pill-chip chip-shuffle" id="btn-quick-shuffle" type="button" title="换一组全新顺序 (R)">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
-                  <span>换序</span>
+        <div class="view-inner view-inner-practice">
+          <div class="practice-layout">
+            <div class="practice-stage">
+              <!-- Desktop-only stage topbar (mobile uses compact App Bar in Row 1!) -->
+              <div class="stage-topbar desktop-only">
+                <div class="stage-meta-left">
+                  <button class="pill-chip chip-mode" id="practice-mode-chip" type="button" aria-label="返回总览">全新乱序</button>
+                  <span class="exam-timer tabular hidden" id="exam-timer" aria-live="off">30:00</span>
+                  <label class="toggle-pill" id="study-toggle-wrap" title="背题模式 (T)">
+                    <input type="checkbox" id="toggle-study-mode" />
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-text">背题</span>
+                  </label>
+                  <button class="pill-chip chip-shuffle" id="btn-quick-shuffle" type="button" title="换一组全新顺序 (R)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
+                    <span>换序</span>
+                  </button>
+                </div>
+                <div class="stage-meta-right">
+                  <div class="gooey-combo hidden" id="gooey-combo" aria-live="polite">
+                    <div class="gooey-layer" aria-hidden="true">
+                      <span class="gooey-dot dot-main"></span>
+                      <span class="gooey-dot dot-sat"></span>
+                    </div>
+                    <span class="gooey-label tabular" id="combo-text">连对 0</span>
+                  </div>
+                  <span class="counter-pill tabular" id="question-counter">1 / 500</span>
+                </div>
+              </div>
+
+              <div class="linear-progress desktop-only" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="practice-progress-aria">
+                <div class="linear-progress-fill" id="practice-progress-bar"></div>
+              </div>
+
+              <!-- Mobile floating streak pill (compact, only appears at streak >= 2) -->
+              <div class="mobile-streak-row hidden" id="mobile-streak-row" aria-live="polite">
+                <span class="mobile-streak-pill tabular" id="mobile-streak-text">连对 2 题</span>
+              </div>
+
+              <div class="deck-viewport" id="deck-viewport">
+                <div class="swipe-peek swipe-peek-prev" id="swipe-peek-prev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                  <span>上一题</span>
+                </div>
+                <div class="swipe-peek swipe-peek-next" id="swipe-peek-next" aria-hidden="true">
+                  <span>下一题</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+                <div class="beam-wrap beam-card" id="question-beam-wrap">
+                  <article class="question-card" id="question-card">
+                    <div class="card-spotlight" aria-hidden="true"></div>
+                    <div class="card-header">
+                      <div class="card-tags">
+                        <span class="q-badge q-badge-type" id="q-type-badge">单选题</span>
+                        <span class="q-badge q-badge-cat" id="q-cat-badge">促销与传播</span>
+                        <span class="q-badge q-badge-id tabular" id="q-id-badge">#1</span>
+                        <span class="q-badge q-badge-shuffled hidden" id="q-opt-shuffled-badge">选项乱序</span>
+                      </div>
+                      <div class="card-tools">
+                        <button class="tool-btn" id="btn-wrong-toggle" type="button" aria-label="加入错题本" aria-pressed="false" data-tooltip="错题本 (W)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                        </button>
+                        <button class="tool-btn" id="btn-flag" type="button" aria-label="标疑" aria-pressed="false" data-tooltip="标疑 (M)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
+                        </button>
+                        <button class="tool-btn" id="btn-fav" type="button" aria-label="收藏题目" aria-pressed="false" data-tooltip="收藏 (F)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="card-body">
+                      <h2 class="question-stem" id="question-stem">正在加载题库…</h2>
+                      <div class="options-list" id="options-list" role="radiogroup" aria-label="题目选项"></div>
+                    </div>
+
+                    <div class="answer-panel hidden" id="answer-panel" aria-live="polite">
+                      <div class="answer-status-row">
+                        <span class="answer-verdict" id="answer-verdict">回答正确</span>
+                        <span class="answer-key-pill" id="answer-key-pill">正确答案：B</span>
+                      </div>
+                      <p class="answer-detail" id="answer-detail"></p>
+                      <div class="answer-extra-row">
+                        <div class="answer-badges-group">
+                          <span class="wrong-badge hidden" id="wrong-repeat-badge">累计答错 1 次</span>
+                          <span class="mastery-badge hidden" id="mastery-progress-badge">再对 1 次移出</span>
+                        </div>
+                        <div class="answer-links-group">
+                          <button class="text-link-btn hidden" id="btn-open-lab-link" type="button">查看原理图解</button>
+                          <button class="text-link-btn" id="btn-related-topic" type="button">练习同模块 →</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="swipe-hint mobile-only-block" aria-hidden="true">左右轻滑卡片切换题目</div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Desktop inline footer (mobile uses Row 3 Dedicated Practice Thumb Dock!) -->
+              <div class="stage-footer desktop-only">
+                <button class="btn btn-secondary nav-btn" id="btn-prev" type="button">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+                  <span>上一题</span>
+                </button>
+                <button class="btn btn-primary nav-btn hidden" id="btn-submit-exam" type="button">
+                  <span>交卷评分</span>
+                </button>
+                <button class="btn btn-primary nav-btn" id="btn-next" type="button">
+                  <span>下一题</span>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
                 </button>
               </div>
-              <div class="stage-meta-right">
-                <div class="gooey-combo hidden" id="gooey-combo" aria-live="polite">
-                  <div class="gooey-layer" aria-hidden="true">
-                    <span class="gooey-dot dot-main"></span>
-                    <span class="gooey-dot dot-sat"></span>
-                  </div>
-                  <span class="gooey-label tabular" id="combo-text">连对 0</span>
+
+              <div class="practice-prefs desktop-only" id="practice-prefs">
+                <div class="prefs-checks">
+                  <label class="pref-check">
+                    <input type="checkbox" id="pref-auto-next" checked />
+                    <span>答对自动下一题</span>
+                  </label>
+                  <label class="pref-check">
+                    <input type="checkbox" id="pref-shuffle-opts" />
+                    <span>单选选项乱序</span>
+                  </label>
+                  <label class="pref-check">
+                    <input type="checkbox" id="pref-strict-mastery" />
+                    <span>错题连对 2 次移出</span>
+                  </label>
                 </div>
-                <span class="counter-pill tabular" id="question-counter">1 / 500</span>
+                <span class="pref-kbd"><kbd>1-4</kbd>/<kbd>A-D</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>R</kbd> 换序 · <kbd>W</kbd> 错题</span>
               </div>
             </div>
 
-            <div class="linear-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="practice-progress-aria">
-              <div class="linear-progress-fill" id="practice-progress-bar"></div>
-            </div>
-
-            <div class="deck-viewport" id="deck-viewport">
-              <div class="swipe-peek swipe-peek-prev" id="swipe-peek-prev" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-                <span>上一题</span>
+            <!-- Desktop Persistent Right Sidebar -->
+            <aside class="practice-sidebar desktop-only" aria-label="本轮答题卡">
+              <div class="sidebar-card">
+                <div class="sidebar-head">
+                  <span class="sidebar-title">本轮答题卡</span>
+                  <span class="sidebar-meta tabular" id="sidebar-summary">0 / 500</span>
+                </div>
+                <div class="matrix-legend">
+                  <span><i class="dot-lg dot-correct"></i>正确</span>
+                  <span><i class="dot-lg dot-wrong"></i>错误</span>
+                  <span><i class="dot-lg dot-flag"></i>标疑</span>
+                  <span><i class="dot-lg dot-answered"></i>已选</span>
+                </div>
+                <div class="matrix-filter-row" id="sidebar-filter-row">
+                  <button class="mini-filter active" data-filter="all" type="button">全部</button>
+                  <button class="mini-filter" data-filter="unanswered" type="button">未做</button>
+                  <button class="mini-filter" data-filter="wrong" type="button">错题</button>
+                  <button class="mini-filter" data-filter="flagged" type="button">标疑</button>
+                </div>
+                <div class="matrix-scroll" id="desktop-matrix-grid"></div>
+                <div class="sidebar-footer" id="sidebar-exam-footer">
+                  <button class="btn btn-primary btn-full hidden" id="btn-sidebar-submit" type="button">提交试卷</button>
+                  <button class="btn btn-secondary btn-full btn-sm" id="btn-sidebar-shuffle" type="button">换一组全新顺序 (R)</button>
+                  <button class="btn btn-ghost btn-full btn-sm" id="btn-sidebar-mistakes" type="button">打开错题本</button>
+                </div>
               </div>
-              <div class="swipe-peek swipe-peek-next" id="swipe-peek-next" aria-hidden="true">
-                <span>下一题</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-              </div>
-              <div class="beam-wrap beam-card" id="question-beam-wrap">
-                <article class="question-card" id="question-card">
-                  <div class="card-spotlight" aria-hidden="true"></div>
-                  <div class="card-header">
-                    <div class="card-tags">
-                      <span class="q-badge q-badge-type" id="q-type-badge">单选题</span>
-                      <span class="q-badge q-badge-cat" id="q-cat-badge">促销与传播</span>
-                      <span class="q-badge q-badge-id tabular" id="q-id-badge">#1</span>
-                      <span class="q-badge q-badge-shuffled hidden" id="q-opt-shuffled-badge">选项乱序</span>
-                    </div>
-                    <div class="card-tools">
-                      <button class="tool-btn" id="btn-wrong-toggle" type="button" aria-label="加入错题本" aria-pressed="false" data-tooltip="错题本 (W)">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                      </button>
-                      <button class="tool-btn" id="btn-flag" type="button" aria-label="标疑" aria-pressed="false" data-tooltip="标疑 (M)">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
-                      </button>
-                      <button class="tool-btn" id="btn-fav" type="button" aria-label="收藏题目" aria-pressed="false" data-tooltip="收藏 (F)">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="card-body">
-                    <h2 class="question-stem" id="question-stem">正在加载题库…</h2>
-                    <div class="options-list" id="options-list" role="radiogroup" aria-label="题目选项"></div>
-                  </div>
-
-                  <div class="answer-panel hidden" id="answer-panel" aria-live="polite">
-                    <div class="answer-status-row">
-                      <span class="answer-verdict" id="answer-verdict">回答正确</span>
-                      <span class="answer-key-pill" id="answer-key-pill">正确答案：B</span>
-                    </div>
-                    <p class="answer-detail" id="answer-detail"></p>
-                    <div class="answer-extra-row">
-                      <div class="answer-badges-group">
-                        <span class="wrong-badge hidden" id="wrong-repeat-badge">累计答错 1 次</span>
-                        <span class="mastery-badge hidden" id="mastery-progress-badge">再对 1 次移出</span>
-                      </div>
-                      <div class="answer-links-group">
-                        <button class="text-link-btn hidden" id="btn-open-lab-link" type="button">查看原理图解</button>
-                        <button class="text-link-btn" id="btn-related-topic" type="button">练习同模块 →</button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="swipe-hint mobile-only" aria-hidden="true">在卡片中部左右滑动切题（避开屏幕边缘返回）</div>
-                </article>
-              </div>
-            </div>
-
-            <div class="stage-footer">
-              <button class="btn btn-secondary nav-btn" id="btn-prev" type="button">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-                <span>上一题</span>
-              </button>
-
-              <button class="btn btn-ghost mobile-sheet-trigger" id="btn-open-sheet" type="button">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></svg>
-                <span class="tabular sheet-trigger-count" id="sheet-trigger-label">答题卡</span>
-              </button>
-
-              <button class="btn btn-primary nav-btn hidden" id="btn-submit-exam" type="button">
-                <span>交卷评分</span>
-              </button>
-
-              <button class="btn btn-primary nav-btn" id="btn-next" type="button">
-                <span>下一题</span>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
-              </button>
-            </div>
-
-            <div class="practice-prefs" id="practice-prefs">
-              <div class="prefs-checks">
-                <label class="pref-check">
-                  <input type="checkbox" id="pref-auto-next" checked />
-                  <span>答对自动下一题</span>
-                </label>
-                <label class="pref-check">
-                  <input type="checkbox" id="pref-shuffle-opts" />
-                  <span>单选选项乱序</span>
-                </label>
-                <label class="pref-check">
-                  <input type="checkbox" id="pref-strict-mastery" />
-                  <span>错题连对 2 次移出</span>
-                </label>
-              </div>
-              <span class="pref-kbd desktop-only"><kbd>1-4</kbd>/<kbd>A-D</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>R</kbd> 换序 · <kbd>W</kbd> 错题</span>
-            </div>
+            </aside>
           </div>
-
-          <aside class="practice-sidebar desktop-only" aria-label="本轮答题卡">
-            <div class="sidebar-card">
-              <div class="sidebar-head">
-                <span class="sidebar-title">本轮答题卡</span>
-                <span class="sidebar-meta tabular" id="sidebar-summary">0 / 500</span>
-              </div>
-              <div class="matrix-legend">
-                <span><i class="dot-lg dot-correct"></i>正确</span>
-                <span><i class="dot-lg dot-wrong"></i>错误</span>
-                <span><i class="dot-lg dot-flag"></i>标疑</span>
-                <span><i class="dot-lg dot-answered"></i>已选</span>
-              </div>
-              <div class="matrix-filter-row" id="sidebar-filter-row">
-                <button class="mini-filter active" data-filter="all" type="button">全部</button>
-                <button class="mini-filter" data-filter="unanswered" type="button">未做</button>
-                <button class="mini-filter" data-filter="wrong" type="button">错题</button>
-                <button class="mini-filter" data-filter="flagged" type="button">标疑</button>
-              </div>
-              <div class="matrix-scroll" id="desktop-matrix-grid"></div>
-              <div class="sidebar-footer" id="sidebar-exam-footer">
-                <button class="btn btn-primary btn-full hidden" id="btn-sidebar-submit" type="button">提交试卷</button>
-                <button class="btn btn-secondary btn-full btn-sm" id="btn-sidebar-shuffle" type="button">换一组全新顺序 (R)</button>
-                <button class="btn btn-ghost btn-full btn-sm" id="btn-sidebar-mistakes" type="button">打开错题本</button>
-              </div>
-            </div>
-          </aside>
         </div>
       </section>
 
       <!-- ==================== VIEW: DEDICATED MISTAKE NOTEBOOK ==================== -->
       <section class="view view-mistakes" id="view-mistakes" aria-label="错题本">
-        <div class="mistakes-wrap">
-          <div class="mistakes-header">
-            <div>
-              <h1 class="page-title">错题本</h1>
-              <p class="page-subtitle" id="mistakes-subtitle">自动收录答错题目，重练时每次打乱顺序；支持原地盲测、高频筛选与 Markdown 导出。</p>
-            </div>
-            <div class="mistakes-cta-group">
-              <button class="btn btn-primary" id="btn-mistakes-practice-all" type="button">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
-                <span>乱序重刷</span>
-              </button>
-              <button class="btn btn-secondary" id="btn-mistakes-practice-freq" type="button">只刷高频 (≥2)</button>
-              <button class="btn btn-ghost" id="btn-mistakes-exam" type="button">错题小测</button>
-            </div>
-          </div>
-
-          <div class="mistakes-kpi-grid">
-            <div class="kpi-card">
-              <span class="kpi-val tabular text-danger" id="mk-total">0</span>
-              <span class="kpi-lbl">待消灭错题</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-val tabular text-warning" id="mk-freq">0</span>
-              <span class="kpi-lbl">高频错题 (≥2次)</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-val tabular text-success" id="mk-mastered">0</span>
-              <span class="kpi-lbl">累计已攻克</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-val kpi-val-text" id="mk-weak-cat">--</span>
-              <span class="kpi-lbl">最薄弱模块</span>
-            </div>
-          </div>
-
-          <div class="mistakes-toolbar">
-            <div class="mk-search-row">
-              <div class="mk-search-box">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
-                <input id="mk-search-input" type="search" maxlength="120" inputmode="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="搜索错题题干、答案或题号…" autocomplete="off" />
+        <div class="view-inner">
+          <div class="mistakes-wrap">
+            <div class="mistakes-header">
+              <div>
+                <h1 class="page-title">错题本</h1>
+                <p class="page-subtitle" id="mistakes-subtitle">自动收录答错题目，支持原地盲测、高频筛查与 Markdown 导出。</p>
               </div>
-              <div class="mk-rule-switch" role="group" aria-label="错题移出规则">
-                <button class="mk-rule-btn active" data-mastery="1" type="button">对1次移出</button>
-                <button class="mk-rule-btn" data-mastery="2" type="button">连对2次移出</button>
-              </div>
-            </div>
-
-            <div class="mk-filter-bar" id="mk-filter-chips"></div>
-
-            <div class="mk-sort-row">
-              <div class="mk-sort-group" role="group" aria-label="排序方式">
-                <span class="mk-sort-label">排序</span>
-                <button class="mk-sort-chip active" data-sort="count" type="button">错次 ↓</button>
-                <button class="mk-sort-chip" data-sort="recent" type="button">最近出错</button>
-                <button class="mk-sort-chip" data-sort="random" type="button">随机打乱</button>
-                <button class="mk-sort-chip" data-sort="id" type="button">按题号</button>
-              </div>
-              <div class="mk-utility-group">
-                <button class="btn btn-ghost btn-sm" id="btn-export-mistakes" type="button">导出错题 (.md)</button>
-                <button class="hold-btn hold-btn-sm" id="btn-hold-clear-mistakes" type="button" aria-label="长按 1.5 秒（或按住空格/回车）清空错题本">
-                  <span class="hold-fill" aria-hidden="true"></span>
-                  <span class="hold-label">长按清空错题本</span>
+              <div class="mistakes-cta-group">
+                <button class="btn btn-primary" id="btn-mistakes-practice-all" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg>
+                  <span>乱序重刷</span>
                 </button>
+                <button class="btn btn-secondary" id="btn-mistakes-practice-freq" type="button">高频 (≥2)</button>
+                <button class="btn btn-ghost" id="btn-mistakes-exam" type="button">错题小测</button>
               </div>
             </div>
-          </div>
 
-          <div class="mistakes-list" id="mistakes-list"></div>
-          <div class="mk-more-wrap hidden" id="mk-more-wrap">
-            <button class="btn btn-secondary" id="btn-mk-load-more" type="button">加载更多错题</button>
+            <div class="mistakes-kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-val tabular text-danger" id="mk-total">0</span>
+                <span class="kpi-lbl">待消错题</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-val tabular text-warning" id="mk-freq">0</span>
+                <span class="kpi-lbl">高频 (≥2)</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-val tabular text-success" id="mk-mastered">0</span>
+                <span class="kpi-lbl">已攻克</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-val kpi-val-text" id="mk-weak-cat">--</span>
+                <span class="kpi-lbl">薄弱模块</span>
+              </div>
+            </div>
+
+            <div class="mistakes-toolbar">
+              <div class="mk-search-row">
+                <div class="mk-search-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
+                  <input id="mk-search-input" type="search" maxlength="120" inputmode="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="搜索错题题干、答案或题号…" autocomplete="off" />
+                </div>
+                <div class="mk-rule-switch" role="group" aria-label="错题移出规则">
+                  <button class="mk-rule-btn active" data-mastery="1" type="button">对1次移出</button>
+                  <button class="mk-rule-btn" data-mastery="2" type="button">连对2次移出</button>
+                </div>
+              </div>
+
+              <div class="mk-filter-bar" id="mk-filter-chips"></div>
+
+              <div class="mk-sort-row">
+                <div class="mk-sort-group" role="group" aria-label="排序方式">
+                  <span class="mk-sort-label">排序</span>
+                  <button class="mk-sort-chip active" data-sort="count" type="button">错次 ↓</button>
+                  <button class="mk-sort-chip" data-sort="recent" type="button">最近</button>
+                  <button class="mk-sort-chip" data-sort="random" type="button">打乱</button>
+                  <button class="mk-sort-chip" data-sort="id" type="button">题号</button>
+                </div>
+                <div class="mk-utility-group">
+                  <button class="btn btn-ghost btn-sm" id="btn-export-mistakes" type="button">导出 (.md)</button>
+                  <button class="hold-btn hold-btn-sm" id="btn-hold-clear-mistakes" type="button" aria-label="长按 1.5 秒清空错题本">
+                    <span class="hold-fill" aria-hidden="true"></span>
+                    <span class="hold-label">长按清空</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mistakes-list" id="mistakes-list"></div>
+            <div class="mk-more-wrap hidden" id="mk-more-wrap">
+              <button class="btn btn-secondary btn-full" id="btn-mk-load-more" type="button">加载更多错题</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== VIEW: ANATOMY INTERACTIVE LAB (等距原理图解) ==================== -->
+      <!-- ==================== VIEW: ANATOMY INTERACTIVE LAB ==================== -->
       <section class="view view-lab" id="view-lab" aria-label="等距原理图解">
-        <div class="lab-wrap">
-          <div class="lab-header">
-            <div>
-              <h1 class="page-title">原理图解实验室</h1>
-              <p class="page-subtitle">将市场营销题库中高频考察的抽象公式与机制转化为实体等距机械仪；支持方向键微调、静置演示与双向跳转原题。</p>
-            </div>
-          </div>
-
-          <!-- Separate screen-reader phase announcements (never fed per-frame numbers) -->
-          <div id="lab-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-          <div class="lab-stack" id="lab-stack">
-            <!-- Fig 1: Channel Efficiency Rig -->
-            <figure class="iso-plate" id="fig-channel-plate">
-              <div class="iso-card iso">
-                <div class="iso-card-bar iso-card-top">
-                  <span class="iso-fig">Fig 1</span>
-                  <span class="iso-title">分销渠道接触效率仪</span>
-                </div>
-                <div class="iso-stage" id="iso-channel-stage" tabindex="0" role="group" aria-label="分销渠道接触效率仪：按空格或回车切换直连与中间商模式，左右箭头调整节点数"></div>
-                <div class="iso-card-bar iso-card-bot">
-                  <span class="iso-hint">点击图面或下方按钮切换渠道结构</span>
-                  <span class="iso-readout tabular" id="readout-channel">3×3 · 中间商 6 次</span>
-                </div>
+        <div class="view-inner">
+          <div class="lab-wrap">
+            <div class="lab-header">
+              <div>
+                <h1 class="page-title">原理图解实验室</h1>
+                <p class="page-subtitle">在图面上左右拖动或点击即可直接操作等距机械仪，直观掌握高频公式并直达原题。</p>
               </div>
-              <div class="iso-controls">
-                <div class="iso-ctrl-group">
-                  <span class="iso-ctrl-label">渠道模式</span>
-                  <div class="mk-rule-switch" role="group" aria-label="渠道模式">
-                    <button class="mk-rule-btn active" data-ch-mode="mediated" type="button">中间商 (M+N)</button>
-                    <button class="mk-rule-btn" data-ch-mode="direct" type="button">直连 (M×N)</button>
+            </div>
+
+            <div id="lab-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+            <div class="lab-stack" id="lab-stack">
+              <!-- Fig 1 -->
+              <figure class="iso-plate" id="fig-channel-plate">
+                <div class="iso-card iso">
+                  <div class="iso-card-bar iso-card-top">
+                    <span class="iso-fig">Fig 1</span>
+                    <span class="iso-title">分销渠道接触效率仪</span>
+                  </div>
+                  <div class="iso-stage" id="iso-channel-stage" tabindex="0" role="group" aria-label="分销渠道接触效率仪：轻点图面或按空格切换直连与中间商模式"></div>
+                  <div class="iso-card-bar iso-card-bot">
+                    <span class="iso-hint">轻点图面切换中间商状态</span>
+                    <span class="iso-readout tabular" id="readout-channel">中间商 6 次 · 省 3 次 (33.3%)</span>
                   </div>
                 </div>
-                <label class="iso-slider-label">
-                  <span>生产者 M = <strong class="tabular" id="val-ch-m">3</strong></span>
-                  <input type="range" id="rng-ch-m" min="2" max="5" step="1" value="3" />
-                </label>
-                <label class="iso-slider-label">
-                  <span>顾客 N = <strong class="tabular" id="val-ch-n">3</strong></span>
-                  <input type="range" id="rng-ch-n" min="2" max="5" step="1" value="3" />
-                </label>
-              </div>
-              <div class="iso-keys">
-                <span><i class="iso-key iso-key-lit"></i>交换中心塔（滑动切入）</span>
-                <span><i class="iso-key iso-key-raised"></i>导轨与节点柱</span>
-                <span><i class="iso-key iso-key-wire"></i>集中交易流连线</span>
-              </div>
-              <figcaption class="iso-caption">
-                对应真题 <strong>#230、#332、#13、#25、#94、#202</strong>：当 3 个生产者与 3 个顾客直接交易时需 <code>3×3 = 9</code> 次联系；引入 1 个中间商集中交换后仅需 <code>3+3 = 6</code> 次，节点越多节省越显著。
-                <div class="iso-caption-links">
-                  <button class="text-link-btn" data-jump-q="230" type="button">直达 #230 →</button>
-                  <button class="text-link-btn" data-jump-q="332" type="button">直达 #332 →</button>
-                  <button class="text-link-btn" data-jump-cat="分销渠道" type="button">乱序练「分销渠道」→</button>
+                <div class="iso-controls">
+                  <div class="iso-ctrl-group">
+                    <span class="iso-ctrl-label">渠道模式</span>
+                    <div class="mk-rule-switch" role="group" aria-label="渠道模式">
+                      <button class="mk-rule-btn active" data-ch-mode="mediated" type="button">中间商 (M+N)</button>
+                      <button class="mk-rule-btn" data-ch-mode="direct" type="button">直连 (M×N)</button>
+                    </div>
+                  </div>
+                  <label class="iso-slider-label">
+                    <span>生产者 M = <strong class="tabular" id="val-ch-m">3</strong></span>
+                    <input type="range" id="rng-ch-m" min="2" max="5" step="1" value="3" />
+                  </label>
+                  <label class="iso-slider-label">
+                    <span>顾客 N = <strong class="tabular" id="val-ch-n">3</strong></span>
+                    <input type="range" id="rng-ch-n" min="2" max="5" step="1" value="3" />
+                  </label>
                 </div>
-              </figcaption>
-            </figure>
+                <div class="iso-keys">
+                  <span><i class="iso-key iso-key-lit"></i>交换中心塔</span>
+                  <span><i class="iso-key iso-key-raised"></i>导轨与节点柱</span>
+                  <span><i class="iso-key iso-key-wire"></i>集中交易流连线</span>
+                </div>
+                <figcaption class="iso-caption">
+                  对应真题 <strong>#230、#332、#13、#25、#94、#202</strong>：3 个生产者与 3 个顾客直连需 <code>3×3 = 9</code> 次联系；经 1 个中间商仅需 <code>3+3 = 6</code> 次。
+                  <div class="iso-caption-links">
+                    <button class="text-link-btn" data-jump-q="230" type="button">直达 #230 →</button>
+                    <button class="text-link-btn" data-jump-q="332" type="button">直达 #332 →</button>
+                    <button class="text-link-btn" data-jump-cat="分销渠道" type="button">练「分销渠道」→</button>
+                  </div>
+                </figcaption>
+              </figure>
 
-            <!-- Fig 2: Break-Even & Unit Fixed Cost Instrument -->
-            <figure class="iso-plate" id="fig-be-plate">
-              <div class="iso-card iso">
-                <div class="iso-card-bar iso-card-top">
-                  <span class="iso-fig">Fig 2</span>
-                  <span class="iso-title">盈亏平衡与单位固定成本台</span>
+              <!-- Fig 2 -->
+              <figure class="iso-plate" id="fig-be-plate">
+                <div class="iso-card iso">
+                  <div class="iso-card-bar iso-card-top">
+                    <span class="iso-fig">Fig 2</span>
+                    <span class="iso-title">盈亏平衡与单位固定成本台</span>
+                  </div>
+                  <div class="iso-stage" id="iso-be-stage" tabindex="0" role="slider" aria-label="盈亏平衡台产量滑块，可左右拖动图面或按方向键调节产量 Q" aria-valuemin="40" aria-valuemax="500" aria-valuenow="200" aria-valuetext="产量 200 件，保本点 200 件，单位固定成本 50 元"></div>
+                  <div class="iso-card-bar iso-card-bot">
+                    <span class="iso-hint">左右拖动图面或滑块调节产量 Q</span>
+                    <span class="iso-readout tabular" id="readout-be">Q*=200 · F/Q=50.0 · 保本点</span>
+                  </div>
                 </div>
-                <div class="iso-stage" id="iso-be-stage" tabindex="0" role="slider" aria-label="盈亏平衡台产量滑块，使用左右方向键增减产量 Q" aria-valuemin="40" aria-valuemax="500" aria-valuenow="200" aria-valuetext="产量 200 件，保本点 200 件，单位固定成本 50 元"></div>
-                <div class="iso-card-bar iso-card-bot">
-                  <span class="iso-hint">拖动产量滑块观察滑车、标旗与表盘指针</span>
-                  <span class="iso-readout tabular" id="readout-be">Q*=200 · F/Q=50.0 · 保本点</span>
+                <div class="iso-controls iso-controls-grid">
+                  <label class="iso-slider-label">
+                    <span>固定成本 F = <strong class="tabular" id="val-be-f">10,000</strong></span>
+                    <input type="range" id="rng-be-f" min="4000" max="20000" step="1000" value="10000" />
+                  </label>
+                  <label class="iso-slider-label">
+                    <span>单价 P = <strong class="tabular" id="val-be-p">100</strong></span>
+                    <input type="range" id="rng-be-p" min="60" max="160" step="5" value="100" />
+                  </label>
+                  <label class="iso-slider-label">
+                    <span>单位变动 V = <strong class="tabular" id="val-be-v">50</strong></span>
+                    <input type="range" id="rng-be-v" min="20" max="80" step="5" value="50" />
+                  </label>
+                  <label class="iso-slider-label">
+                    <span>当前产量 Q = <strong class="tabular" id="val-be-q">200</strong></span>
+                    <input type="range" id="rng-be-q" min="40" max="500" step="10" value="200" />
+                  </label>
                 </div>
-              </div>
-              <div class="iso-controls iso-controls-grid">
-                <label class="iso-slider-label">
-                  <span>固定成本 F = <strong class="tabular" id="val-be-f">10,000</strong></span>
-                  <input type="range" id="rng-be-f" min="4000" max="20000" step="1000" value="10000" />
-                </label>
-                <label class="iso-slider-label">
-                  <span>单价 P = <strong class="tabular" id="val-be-p">100</strong></span>
-                  <input type="range" id="rng-be-p" min="60" max="160" step="5" value="100" />
-                </label>
-                <label class="iso-slider-label">
-                  <span>单位变动 V = <strong class="tabular" id="val-be-v">50</strong></span>
-                  <input type="range" id="rng-be-v" min="20" max="80" step="5" value="50" />
-                </label>
-                <label class="iso-slider-label">
-                  <span>当前产量 Q = <strong class="tabular" id="val-be-q">200</strong></span>
-                  <input type="range" id="rng-be-q" min="40" max="500" step="10" value="200" />
-                </label>
-              </div>
-              <div class="iso-keys">
-                <span><i class="iso-key iso-key-lit"></i>当前产量滑车</span>
-                <span><i class="iso-key iso-key-raised"></i>固定成本台座与保本标旗</span>
-                <span><i class="iso-key iso-key-edge"></i>表盘指针：单位固定成本 F/Q</span>
-              </div>
-              <figcaption class="iso-caption">
-                对应真题 <strong>#242、#396、#199、#33、#140、#88</strong>：保本销量 <code>Q* = F ÷ (P − V)</code>；固定成本总额不随产量变动，而分摊到每件产品的单位固定成本 <code>F/Q</code> 随产量增加单调下降。
-                <div class="iso-caption-links">
-                  <button class="text-link-btn" data-jump-q="242" type="button">直达 #242 →</button>
-                  <button class="text-link-btn" data-jump-q="199" type="button">直达 #199 →</button>
-                  <button class="text-link-btn" data-jump-cat="定价策略" type="button">乱序练「定价策略」→</button>
+                <div class="iso-keys">
+                  <span><i class="iso-key iso-key-lit"></i>当前产量滑车</span>
+                  <span><i class="iso-key iso-key-raised"></i>固定成本台座与标旗</span>
+                  <span><i class="iso-key iso-key-edge"></i>表盘指针：F/Q</span>
                 </div>
-              </figcaption>
-            </figure>
+                <figcaption class="iso-caption">
+                  对应真题 <strong>#242、#396、#199、#33、#140、#88</strong>：保本销量 <code>Q* = F ÷ (P − V)</code>；固定成本总额不变，单位固定成本 <code>F/Q</code> 随产量增加单调下降。
+                  <div class="iso-caption-links">
+                    <button class="text-link-btn" data-jump-q="242" type="button">直达 #242 →</button>
+                    <button class="text-link-btn" data-jump-q="199" type="button">直达 #199 →</button>
+                    <button class="text-link-btn" data-jump-cat="定价策略" type="button">练「定价策略」→</button>
+                  </div>
+                </figcaption>
+              </figure>
 
-            <!-- Fig 3: PLC S-Curve Profile Gauge -->
-            <figure class="iso-plate" id="fig-plc-plate">
-              <div class="iso-card iso">
-                <div class="iso-card-bar iso-card-top">
-                  <span class="iso-fig">Fig 3</span>
-                  <span class="iso-title">产品生命周期 (PLC) 仿形仪</span>
+              <!-- Fig 3 -->
+              <figure class="iso-plate" id="fig-plc-plate">
+                <div class="iso-card iso">
+                  <div class="iso-card-bar iso-card-top">
+                    <span class="iso-fig">Fig 3</span>
+                    <span class="iso-title">产品生命周期 (PLC) 仿形仪</span>
+                  </div>
+                  <div class="iso-stage" id="iso-plc-stage" tabindex="0" role="slider" aria-label="产品生命周期进度滑块，可左右拖动图面或按方向键移动弹簧探针" aria-valuemin="4" aria-valuemax="96" aria-valuenow="38" aria-valuetext="成长期，进度百分之 38，说服性广告"></div>
+                  <div class="iso-card-bar iso-card-bot">
+                    <span class="iso-hint">左右拖动图面或点阶段驱动弹簧探针</span>
+                    <span class="iso-readout tabular" id="readout-plc">成长期 · 斜率 +1.81</span>
+                  </div>
                 </div>
-                <div class="iso-stage" id="iso-plc-stage" tabindex="0" role="slider" aria-label="产品生命周期进度滑块，使用左右方向键移动弹簧探针" aria-valuemin="4" aria-valuemax="96" aria-valuenow="38" aria-valuetext="成长期，进度百分之 38，说服性广告"></div>
-                <div class="iso-card-bar iso-card-bot">
-                  <span class="iso-hint">选择阶段或拖动滑块驱动弹簧探针</span>
-                  <span class="iso-readout tabular" id="readout-plc">成长期 · 斜率 +1.81</span>
+                <div class="iso-controls">
+                  <div class="mk-rule-switch plc-stage-switch" role="group" aria-label="生命周期阶段">
+                    <button class="mk-rule-btn" data-plc-pos="12" type="button">导入期</button>
+                    <button class="mk-rule-btn active" data-plc-pos="38" type="button">成长期</button>
+                    <button class="mk-rule-btn" data-plc-pos="66" type="button">成熟期</button>
+                    <button class="mk-rule-btn" data-plc-pos="90" type="button">衰退期</button>
+                  </div>
+                  <label class="iso-slider-label iso-slider-wide">
+                    <span>周期进度 = <strong class="tabular" id="val-plc-pos">38%</strong></span>
+                    <input type="range" id="rng-plc-pos" min="4" max="96" step="1" value="38" />
+                  </label>
                 </div>
-              </div>
-              <div class="iso-controls">
-                <div class="mk-rule-switch" role="group" aria-label="生命周期阶段">
-                  <button class="mk-rule-btn" data-plc-pos="12" type="button">导入期</button>
-                  <button class="mk-rule-btn active" data-plc-pos="38" type="button">成长期</button>
-                  <button class="mk-rule-btn" data-plc-pos="66" type="button">成熟期</button>
-                  <button class="mk-rule-btn" data-plc-pos="90" type="button">衰退期</button>
+                <div class="plc-strategy-strip" id="plc-strategy-strip"></div>
+                <div class="iso-keys">
+                  <span><i class="iso-key iso-key-lit"></i>弹簧仿形探针</span>
+                  <span><i class="iso-key iso-key-raised"></i>机加工 S 型凸轮轨</span>
+                  <span><i class="iso-key iso-key-edge"></i>表盘：销售增速斜率</span>
                 </div>
-                <label class="iso-slider-label iso-slider-wide">
-                  <span>周期进度 = <strong class="tabular" id="val-plc-pos">38%</strong></span>
-                  <input type="range" id="rng-plc-pos" min="4" max="96" step="1" value="38" />
-                </label>
-              </div>
-              <div class="plc-strategy-strip" id="plc-strategy-strip"></div>
-              <div class="iso-keys">
-                <span><i class="iso-key iso-key-lit"></i>弹簧仿形探针与测杆</span>
-                <span><i class="iso-key iso-key-raised"></i>机加工 S 型凸轮轨</span>
-                <span><i class="iso-key iso-key-edge"></i>顶置表盘：销售增速斜率</span>
-              </div>
-              <figcaption class="iso-caption">
-                对应真题 <strong>#6、#62、#105、#218、#253、#358、#150、#211</strong>：典型产品生命周期呈 S 型曲线，导入期主投信息性广告、成长期转向说服性广告、成熟期采用提醒性广告、衰退期可维持/重新定位/放弃。
-                <div class="iso-caption-links">
-                  <button class="text-link-btn" data-jump-q="6" type="button">直达 #6 →</button>
-                  <button class="text-link-btn" data-jump-q="218" type="button">直达 #218 →</button>
-                  <button class="text-link-btn" data-jump-cat="促销与传播" type="button">乱序练「促销与传播」→</button>
-                </div>
-              </figcaption>
-            </figure>
+                <figcaption class="iso-caption">
+                  对应真题 <strong>#6、#62、#105、#218、#253、#358、#150、#211</strong>：导入期信息性广告、成长期说服性广告、成熟期提醒性广告、衰退期维持/重新定位/放弃。
+                  <div class="iso-caption-links">
+                    <button class="text-link-btn" data-jump-q="6" type="button">直达 #6 →</button>
+                    <button class="text-link-btn" data-jump-q="218" type="button">直达 #218 →</button>
+                    <button class="text-link-btn" data-jump-cat="促销与传播" type="button">练「促销与传播」→</button>
+                  </div>
+                </figcaption>
+              </figure>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- ==================== VIEW: EXAM SETUP ==================== -->
       <section class="view view-exam" id="view-exam" aria-label="模拟考试配置">
-        <div class="exam-setup-wrap">
-          <div class="exam-setup-header">
-            <h1 class="page-title">模拟考试</h1>
-            <p class="page-subtitle">每次组卷均重新随机抽题并避开上次题序，倒计时基于真实时钟（切后台或刷新仍准确），交卷后自动同步作答记录、归档错题并生成雷达报告。</p>
-          </div>
-          <div class="exam-preset-grid" id="exam-preset-grid">
-            <button class="preset-card" data-exam-count="20" data-exam-mins="10" type="button">
-              <span class="preset-badge">快速测验</span>
-              <span class="preset-num tabular">20 题</span>
-              <span class="preset-time">限时 10 分钟 · 适合碎片时间</span>
-            </button>
-            <button class="preset-card featured" data-exam-count="50" data-exam-mins="25" type="button">
-              <span class="preset-badge">推荐标准卷</span>
-              <span class="preset-num tabular">50 题</span>
-              <span class="preset-time">限时 25 分钟 · 26单选 + 24判断</span>
-            </button>
-            <button class="preset-card" data-exam-count="100" data-exam-mins="45" type="button">
-              <span class="preset-badge">全真综合卷</span>
-              <span class="preset-num tabular">100 题</span>
-              <span class="preset-time">限时 45 分钟 · 52单选 + 48判断</span>
-            </button>
-          </div>
-
-          <div class="exam-config-card">
-            <h2 class="card-section-title">抽题范围</h2>
-            <div class="scope-chips" id="exam-scope-chips">
-              <button class="scope-chip active" data-scope="all" type="button">全部章节 (500)</button>
+        <div class="view-inner">
+          <div class="exam-setup-wrap">
+            <div class="exam-setup-header">
+              <h1 class="page-title">模拟考试</h1>
+              <p class="page-subtitle">每次组卷均避开上次题序，倒计时基于真实时钟（切后台或刷新仍准确），交卷自动同步作答记录并归档错题。</p>
             </div>
-            <div class="exam-history-box" id="exam-history-box">
-              <h3 class="card-section-title">近期模考记录</h3>
-              <div class="exam-history-list" id="exam-history-list">
-                <p class="empty-hint">暂无模考记录，完成首次模拟考试后将在此展示。</p>
+            <div class="exam-preset-grid" id="exam-preset-grid"></div>
+
+            <div class="exam-config-card">
+              <h2 class="card-section-title">抽题范围</h2>
+              <div class="scope-chips" id="exam-scope-chips">
+                <button class="scope-chip active" data-scope="all" type="button">全部章节 (500)</button>
+              </div>
+              <div class="exam-history-box" id="exam-history-box">
+                <h3 class="card-section-title">近期模考记录</h3>
+                <div class="exam-history-list" id="exam-history-list">
+                  <p class="empty-hint">暂无模考记录，完成首次模拟考试后将在此展示。</p>
+                </div>
               </div>
             </div>
           </div>
@@ -772,92 +796,118 @@
 
       <!-- ==================== VIEW: STATS / REPORT ==================== -->
       <section class="view view-stats" id="view-stats" aria-label="学习报告">
-        <div class="stats-wrap">
-          <div class="stats-header">
-            <div>
-              <h1 class="page-title" id="report-title">学习掌握度报告</h1>
-              <p class="page-subtitle" id="report-subtitle">基于当前 500 题作答历史实时分析 7 大章节与题型掌握情况。</p>
-            </div>
-            <div class="stats-cta-group">
-              <button class="btn btn-secondary hidden" id="btn-review-exam-wrong" type="button">复盘本次错题</button>
-              <button class="btn btn-primary" id="btn-report-action" type="button">乱序刷题</button>
-            </div>
-          </div>
-
-          <div class="exam-receipt hidden" id="exam-receipt">
-            <div class="receipt-score-block">
-              <span class="receipt-score tabular" id="receipt-score">0</span>
-              <span class="receipt-unit">分 / 100</span>
-            </div>
-            <div class="receipt-meta">
-              <div class="receipt-pill" id="receipt-grade">待提升</div>
-              <div class="receipt-details tabular" id="receipt-details">答对 0 / 0 题 · 用时 00:00</div>
-            </div>
-          </div>
-
-          <div class="type-split-card" id="type-split-card">
-            <div class="split-item">
-              <div class="split-head"><span>单选题掌握度</span><span class="tabular" id="split-single-text">0 / 260 · --</span></div>
-              <div class="cbar-track"><div class="cbar-fill" id="split-single-bar"></div></div>
-            </div>
-            <div class="split-item">
-              <div class="split-head"><span>判断题掌握度</span><span class="tabular" id="split-judge-text">0 / 240 · --</span></div>
-              <div class="cbar-track"><div class="cbar-fill split-fill-2" id="split-judge-bar"></div></div>
-            </div>
-          </div>
-
-          <div class="stats-grid">
-            <div class="stats-card radar-card">
-              <div class="card-head-row">
-                <h2 class="card-section-title">7 大章节雷达图</h2>
-                <span class="section-meta">满分 100%</span>
+        <div class="view-inner">
+          <div class="stats-wrap">
+            <div class="stats-header">
+              <div>
+                <h1 class="page-title" id="report-title">学习掌握度报告</h1>
+                <p class="page-subtitle" id="report-subtitle">基于当前 500 题作答历史实时分析 7 大章节与题型掌握情况。</p>
               </div>
-              <div class="radar-container">
-                <canvas id="radar-canvas" width="440" height="340" aria-label="章节掌握度雷达图"></canvas>
+              <div class="stats-cta-group">
+                <button class="btn btn-secondary hidden" id="btn-review-exam-wrong" type="button">复盘本次错题</button>
+                <button class="btn btn-primary" id="btn-report-action" type="button">乱序刷题</button>
               </div>
             </div>
 
-            <div class="stats-card">
-              <div class="card-head-row">
-                <h2 class="card-section-title">模块正确率明细</h2>
-                <span class="section-meta">点击薄弱模块立即乱序开练</span>
+            <div class="exam-receipt hidden" id="exam-receipt">
+              <div class="receipt-score-block">
+                <span class="receipt-score tabular" id="receipt-score">0</span>
+                <span class="receipt-unit">分 / 100</span>
               </div>
-              <div class="chapter-bars" id="stats-chapter-bars"></div>
+              <div class="receipt-meta">
+                <div class="receipt-pill" id="receipt-grade">待提升</div>
+                <div class="receipt-details tabular" id="receipt-details">答对 0 / 0 题 · 用时 00:00</div>
+              </div>
+            </div>
+
+            <div class="type-split-card" id="type-split-card">
+              <div class="split-item">
+                <div class="split-head"><span>单选题掌握度</span><span class="tabular" id="split-single-text">0 / 260 · --</span></div>
+                <div class="cbar-track"><div class="cbar-fill" id="split-single-bar"></div></div>
+              </div>
+              <div class="split-item">
+                <div class="split-head"><span>判断题掌握度</span><span class="tabular" id="split-judge-text">0 / 240 · --</span></div>
+                <div class="cbar-track"><div class="cbar-fill split-fill-2" id="split-judge-bar"></div></div>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stats-card radar-card">
+                <div class="card-head-row">
+                  <h2 class="card-section-title">7 大章节雷达图</h2>
+                  <span class="section-meta">满分 100%</span>
+                </div>
+                <div class="radar-container">
+                  <canvas id="radar-canvas" width="440" height="340" aria-label="章节掌握度雷达图"></canvas>
+                </div>
+              </div>
+
+              <div class="stats-card">
+                <div class="card-head-row">
+                  <h2 class="card-section-title">模块正确率明细</h2>
+                  <span class="section-meta">点击薄弱模块开练</span>
+                </div>
+                <div class="chapter-bars" id="stats-chapter-bars"></div>
+              </div>
             </div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Mobile 5-Tab Bottom Bar -->
-    <nav class="mobile-tabbar mobile-only" aria-label="底部导航" id="mobile-tabbar">
-      <button class="tab-item active" data-nav="home" type="button">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
-        <span>总览</span>
-      </button>
-      <button class="tab-item" data-nav="practice" type="button">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>
-        <span>刷题</span>
-      </button>
-      <button class="tab-item tab-item-mistakes" data-nav="mistakes" type="button">
-        <span class="tab-icon-wrap">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="10" y1="8" x2="16" y2="14" /><line x1="16" y1="8" x2="10" y2="14" /></svg>
-          <span class="tab-badge hidden" id="mobile-mistakes-badge">0</span>
-        </span>
-        <span>错题本</span>
-      </button>
-      <button class="tab-item" data-nav="exam" type="button">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>
-        <span>模考</span>
-      </button>
-      <button class="tab-item" data-nav="stats" type="button">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6" /></svg>
-        <span>报告</span>
-      </button>
-    </nav>
+    <!-- ROW 3: UNIFIED ZERO-OVERLAP MOBILE BOTTOM DOCK -->
+    <footer class="app-dock" id="app-dock">
+      <!-- State A: 5-Tab Bottom Navigation (Browse Views) -->
+      <nav class="dock-tabbar" aria-label="底部导航" id="mobile-tabbar">
+        <button class="tab-item active" data-nav="home" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+          <span>总览</span>
+        </button>
+        <button class="tab-item" data-nav="practice" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          <span>刷题</span>
+        </button>
+        <button class="tab-item tab-item-mistakes" data-nav="mistakes" type="button">
+          <span class="tab-icon-wrap">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="10" y1="8" x2="16" y2="14" /><line x1="16" y1="8" x2="10" y2="14" /></svg>
+            <span class="tab-badge hidden" id="mobile-mistakes-badge">0</span>
+          </span>
+          <span>错题本</span>
+        </button>
+        <button class="tab-item" data-nav="exam" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>
+          <span>模考</span>
+        </button>
+        <button class="tab-item" data-nav="stats" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6" /></svg>
+          <span>报告</span>
+        </button>
+      </nav>
+
+      <!-- State B: Dedicated Single-Hand Practice Thumb Dock (Zero double-stack!) -->
+      <div class="dock-practice" id="dock-practice" role="toolbar" aria-label="刷题控制栏">
+        <button class="btn btn-secondary dock-nav-btn" id="btn-dock-prev" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          <span>上一题</span>
+        </button>
+
+        <button class="btn btn-ghost dock-sheet-btn" id="btn-open-sheet" type="button" aria-label="打开答题卡">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></svg>
+          <span class="tabular" id="sheet-trigger-label">1/500</span>
+        </button>
+
+        <button class="btn btn-secondary dock-submit-btn hidden" id="btn-dock-submit" type="button">交卷</button>
+
+        <button class="btn btn-primary dock-nav-btn" id="btn-dock-next" type="button">
+          <span>下一题</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+        </button>
+      </div>
+    </footer>
   </div>
 
-  <!-- Draggable Mobile Bottom Sheet: Answer Matrix -->
+  <!-- ==================== SPRING-DRIVEN DRAGGABLE BOTTOM SHEETS ==================== -->
+  <!-- Answer Matrix Sheet -->
   <div class="sheet-backdrop" id="sheet-backdrop" aria-hidden="true"></div>
   <div class="bottom-sheet" id="answer-sheet" role="dialog" aria-modal="true" aria-label="本轮答题卡">
     <div class="sheet-handle-zone" id="sheet-handle-zone">
@@ -881,7 +931,7 @@
     </div>
   </div>
 
-  <!-- Draggable Mobile Preferences Bottom Sheet -->
+  <!-- Preferences Sheet -->
   <div class="sheet-backdrop" id="settings-backdrop" aria-hidden="true"></div>
   <div class="bottom-sheet bottom-sheet-settings" id="settings-sheet" role="dialog" aria-modal="true" aria-label="偏好设置">
     <div class="sheet-handle-zone" id="settings-handle-zone">
@@ -954,14 +1004,14 @@
       </div>
 
       <div class="settings-group settings-actions-row">
-        <button class="btn btn-secondary btn-full" id="ms-export-data" type="button">导出进度 (.json)</button>
+        <button class="btn btn-secondary btn-full" id="ms-export-data" type="button">导出备份 (.json)</button>
         <button class="btn btn-secondary btn-full" id="ms-import-data" type="button">导入备份</button>
       </div>
     </div>
   </div>
 
-  <!-- In-page Confirmation Modal (zero window.confirm popups) -->
-  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+  <!-- Confirmation Action Sheet (Bottom-anchored on mobile; centered on desktop) -->
+  <div class="modal-backdrop modal-action-sheet" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <div class="modal-panel modal-compact">
       <div class="modal-head">
         <h2 id="confirm-modal-title">确认操作</h2>
@@ -977,8 +1027,8 @@
     </div>
   </div>
 
-  <!-- Round Complete Modal -->
-  <div class="modal-backdrop" id="round-modal" role="dialog" aria-modal="true" aria-label="本轮完成">
+  <!-- Round Complete Action Sheet (Bottom-anchored on mobile; centered on desktop) -->
+  <div class="modal-backdrop modal-action-sheet" id="round-modal" role="dialog" aria-modal="true" aria-label="本轮完成">
     <div class="modal-panel modal-round">
       <div class="modal-head">
         <h2 id="round-modal-title">本轮已完成</h2>
@@ -998,13 +1048,13 @@
     </div>
   </div>
 
-  <!-- Search Modal -->
+  <!-- Search Sheet (Top-anchored on mobile to clear keyboard; centered palette on desktop) -->
   <div class="modal-backdrop modal-backdrop-search" id="search-modal" role="dialog" aria-modal="true" aria-label="搜索题库">
     <div class="modal-panel modal-search">
       <div class="search-input-row">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
         <input id="search-input" type="search" maxlength="120" inputmode="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="输入关键词或题号（1-500）…" autocomplete="off" />
-        <button class="modal-esc-btn" id="btn-close-search" type="button" aria-label="关闭搜索">ESC</button>
+        <button class="modal-esc-btn" id="btn-close-search" type="button" aria-label="关闭搜索">取消</button>
       </div>
       <div class="search-results" id="search-results">
         <p class="empty-hint">例如搜索「恩格尔」「撇脂」「渠道冲突」或输入「128」直达原题。</p>
@@ -1012,7 +1062,7 @@
     </div>
   </div>
 
-  <!-- Shortcuts Modal -->
+  <!-- Shortcuts Modal (Desktop) -->
   <div class="modal-backdrop" id="shortcuts-modal" role="dialog" aria-modal="true" aria-label="快捷键指南">
     <div class="modal-panel modal-compact">
       <div class="modal-head">
@@ -1036,10 +1086,10 @@
     </div>
   </div>
 
-  <!-- Origin-aware dynamic tooltip -->
+  <!-- Origin-aware dynamic tooltip (desktop fine pointer only) -->
   <div class="tooltip-float" id="tooltip-float" role="tooltip" aria-hidden="true"></div>
 
-  <!-- Sonner-style stacked toast region -->
+  <!-- Spatial Toast Region (Top Banner on mobile -> never blocks thumbs; Bottom-Right on desktop) -->
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script src="./data/questions.js"></script>
